@@ -36,6 +36,11 @@ public enum AppError implements Error {
 
     ERROR1401("Design items cannot be empty", 1401),
     ERROR1402("Failed to serialize design data", 1402),
+    ERROR1403("Wrist size is out of supported range", 1403),
+    ERROR1404("Design exceeds maximum allowed item count", 1404),
+    ERROR1405("Total accessory length exceeds wrist limit", 1405),
+    ERROR1406("Maximum saved designs limit reached", 1406),
+    ERROR1407("Design not found", 1407),
 
     ERROR1501("Order not found", 1501),
     ERROR1502("Order has already been paid", 1502),

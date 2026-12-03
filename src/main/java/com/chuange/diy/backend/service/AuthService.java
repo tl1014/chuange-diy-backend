@@ -3,6 +3,7 @@ package com.chuange.diy.backend.service;
 import com.chuange.diy.backend.model.db.AddressType;
 import com.chuange.diy.backend.model.db.ShopUser;
 import com.chuange.diy.backend.model.db.UserAddress;
+import com.chuange.diy.backend.model.db.embeddable.PhoneNumber;
 import com.chuange.diy.backend.model.exception.ServiceExceptionResponse;
 import com.chuange.diy.backend.repository.ShopUserRepository;
 import com.chuange.diy.backend.repository.UserAddressRepository;
@@ -45,8 +46,8 @@ public class AuthService {
 
     @Transactional
     public Map<String, Object> register(String username, String email, String password,
-                                        String name, String phoneCountryCode, String phone) {
-        UserValidator.validateRegister(username, email, password, name, phoneCountryCode, phone);
+                                        String name, PhoneNumber phone) {
+        UserValidator.validateRegister(username, email, password, name, phone);
 
         String cleanUsername = username.trim();
         if (shopUserRepository.existsByUsername(cleanUsername)) {
@@ -59,19 +60,13 @@ public class AuthService {
             throw new ServiceExceptionResponse(ERROR102, 409);
         }
 
-        String cleanPhone = (phone == null || phone.isBlank()) ? "" : phone.trim();
-        String cleanCountryCode = cleanPhone.isEmpty()
-                ? null
-                : ((phoneCountryCode == null || phoneCountryCode.isBlank()) ? "+86" : phoneCountryCode.trim());
-
         ShopUser user = new ShopUser();
         user.username = cleanUsername;
         user.email = cleanEmail;
         user.passwordHash = passwordEncoder.encode(password);
         user.role = "USER";
         user.name = (name == null || name.isBlank()) ? cleanUsername : name.trim();
-        user.phoneCountryCode = cleanCountryCode;
-        user.phone = cleanPhone;
+        user.phone = phone != null ? phone.normalized() : null;
 
         ShopUser saved = shopUserRepository.save(user);
         logger.info("Registered new user id={}, username={}", saved.id, saved.username);
@@ -118,8 +113,7 @@ public class AuthService {
         profile.put("username", user.username == null ? "" : user.username);
         profile.put("email", user.email == null ? "" : user.email);
         profile.put("name", user.name == null ? "" : user.name);
-        profile.put("phoneCountryCode", user.phoneCountryCode == null ? "" : user.phoneCountryCode);
-        profile.put("phone", user.phone == null ? "" : user.phone);
+        profile.put("phone", (user.phone == null || user.phone.isEmpty()) ? null : user.phone);
         profile.put("shippingAddresses", shippingAddresses);
         profile.put("billingAddresses", billingAddresses);
         profile.put("role", user.role);

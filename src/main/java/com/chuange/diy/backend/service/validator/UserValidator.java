@@ -1,6 +1,7 @@
 package com.chuange.diy.backend.service.validator;
 
 import com.chuange.diy.backend.lib.ComparisonUtils;
+import com.chuange.diy.backend.model.db.embeddable.PhoneNumber;
 import com.chuange.diy.backend.model.exception.ServiceExceptionResponse;
 
 import java.util.regex.Pattern;
@@ -24,8 +25,7 @@ public class UserValidator {
                                         String email,
                                         String password,
                                         String name,
-                                        String phoneCountryCode,
-                                        String phone) {
+                                        PhoneNumber phone) {
         if (!isValidUsername(username)) {
             throw new ServiceExceptionResponse(ERROR106, 400, "Username must be 3-30 letters, digits, '_' or '-'");
         }
@@ -38,7 +38,7 @@ public class UserValidator {
         if (!isValidName(name, true)) {
             throw new ServiceExceptionResponse(ERROR1009, 400, "Name must be at most 80 characters");
         }
-        if (!PhoneValidator.isValidPhone(phoneCountryCode, phone, true)) {
+        if (!PhoneValidator.isValidPhone(phone, true)) {
             throw new ServiceExceptionResponse(ERROR1006, 400);
         }
     }

@@ -1,5 +1,6 @@
 package com.chuange.diy.backend.model.db;
 
+import com.chuange.diy.backend.model.db.embeddable.PhoneNumber;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import org.hibernate.annotations.SQLRestriction;
@@ -29,11 +30,8 @@ public class ShopUser {
  @Column(nullable = false, length = 80)
  public String name;
 
- @Column(name = "phone_country_code", length = 10)
- public String phoneCountryCode;
-
- @Column(nullable = false, length = 30)
- public String phone = "";
+ @Embedded
+ public PhoneNumber phone;
 
  @JsonIgnore
  @OneToMany(mappedBy = "user", orphanRemoval = true, cascade = CascadeType.ALL)
@@ -57,9 +55,6 @@ public class ShopUser {
   }
   if (role == null || role.isBlank()) {
    role = "USER";
-  }
-  if (phone == null) {
-   phone = "";
   }
  }
 }

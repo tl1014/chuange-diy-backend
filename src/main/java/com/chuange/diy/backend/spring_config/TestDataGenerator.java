@@ -7,6 +7,7 @@ import com.chuange.diy.backend.model.db.Product;
 import com.chuange.diy.backend.model.db.ShopOrder;
 import com.chuange.diy.backend.model.db.ShopOrderItem;
 import com.chuange.diy.backend.model.db.ShopUser;
+import com.chuange.diy.backend.model.db.embeddable.PhoneNumber;
 import com.chuange.diy.backend.repository.CategoryRepository;
 import com.chuange.diy.backend.repository.DiyDesignRepository;
 import com.chuange.diy.backend.repository.ProductRepository;
@@ -104,8 +105,7 @@ public class TestDataGenerator implements ApplicationRunner {
                     u.email = "guest@chuange-diy.local";
                     u.role = "USER";
                     u.name = "测试访客";
-                    u.phoneCountryCode = "+86";
-                    u.phone = "13800000000";
+                    u.phone = new PhoneNumber("CN", "86", "13800000000");
                     return shopUserRepository.save(u);
                 });
 
@@ -172,8 +172,7 @@ public class TestDataGenerator implements ApplicationRunner {
                             : "admin123456";
                     admin.role = "ADMIN";
                     admin.name = "开发全能管理员";
-                    admin.phoneCountryCode = "+86";
-                    admin.phone = "13900000000";
+                    admin.phone = new PhoneNumber("CN", "86", "13900000000");
                     return shopUserRepository.save(admin);
                 });
     }

@@ -2,6 +2,7 @@ package com.chuange.diy.backend.controller;
 
 import com.chuange.diy.backend.lib.LogHelper;
 import com.chuange.diy.backend.model.db.ShopUser;
+import com.chuange.diy.backend.model.db.embeddable.PhoneNumber;
 import com.chuange.diy.backend.service.AuthService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -23,7 +24,7 @@ public class AuthController {
     }
 
     public record RegisterRequest(String username, String email, String password,
-                                  String name, String phoneCountryCode, String phone) {}
+                                  String name, PhoneNumber phone) {}
 
     public record LoginRequest(String account, String password) {}
 
@@ -34,13 +35,12 @@ public class AuthController {
         maskedReq.put("email", req.email());
         maskedReq.put("password", req.password() != null ? "masked" : null);
         maskedReq.put("name", req.name());
-        maskedReq.put("phoneCountryCode", req.phoneCountryCode());
         maskedReq.put("phone", req.phone());
         LogHelper.logRequest(logger, maskedReq, "register user");
 
         Map<String, Object> res = authService.register(
                 req.username(), req.email(), req.password(),
-                req.name(), req.phoneCountryCode(), req.phone()
+                req.name(), req.phone()
         );
         LogHelper.logResponse(logger, Map.of("userId", res.get("userId"), "username", res.get("username")));
         return res;

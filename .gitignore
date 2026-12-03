@@ -35,6 +35,9 @@ logs/
 application-local.yml
 application-local.properties
 
+# Uploaded media files
+uploads/
+
 # OS files
 .DS_Store
 Thumbs.db

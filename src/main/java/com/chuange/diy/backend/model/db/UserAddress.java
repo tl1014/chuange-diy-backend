@@ -1,6 +1,7 @@
 package com.chuange.diy.backend.model.db;
 
 import com.chuange.diy.backend.model.db.embeddable.Address;
+import com.chuange.diy.backend.model.db.embeddable.PhoneNumber;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 
@@ -26,11 +27,8 @@ public class UserAddress {
     @Column(name = "recipient_name", length = 80)
     public String recipientName;
 
-    @Column(name = "phone_country_code", length = 10)
-    public String phoneCountryCode;
-
-    @Column(length = 30)
-    public String phone;
+    @Embedded
+    public PhoneNumber phone;
 
     @Embedded
     public Address address;

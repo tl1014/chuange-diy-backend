@@ -1,11 +1,13 @@
 package com.chuange.diy.backend.controller;
 
 import com.chuange.diy.backend.lib.LogHelper;
+import com.chuange.diy.backend.model.db.ShopUser;
 import com.chuange.diy.backend.model.dto.OrderRequest;
 import com.chuange.diy.backend.model.dto.OrderResponse;
 import com.chuange.diy.backend.service.OrderService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -32,6 +34,15 @@ public class OrderController {
         LogHelper.logRequest(logger, request, "create order");
         OrderResponse res = orderService.createOrder(request);
         LogHelper.logResponse(logger, Map.of("orderId", res.id, "orderNo", res.orderNo, "totalPrice", res.totalPrice));
+        return res;
+    }
+
+    @GetMapping("/orders/mine")
+    public List<OrderResponse> mine(Authentication authentication) {
+        LogHelper.logRequest(logger, "list current user orders");
+        ShopUser user = (authentication != null && authentication.getPrincipal() instanceof ShopUser u) ? u : null;
+        List<OrderResponse> res = orderService.listMine(user);
+        LogHelper.logResponse(logger, Map.of("count", res.size()));
         return res;
     }
 

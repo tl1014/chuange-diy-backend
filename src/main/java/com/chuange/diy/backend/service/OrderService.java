@@ -5,6 +5,7 @@ import com.chuange.diy.backend.model.db.Product;
 import com.chuange.diy.backend.model.db.ShopOrder;
 import com.chuange.diy.backend.model.db.ShopOrderItem;
 import com.chuange.diy.backend.model.db.ShopUser;
+import com.chuange.diy.backend.model.db.embeddable.PhoneNumber;
 import com.chuange.diy.backend.model.dto.OrderItemResponse;
 import com.chuange.diy.backend.model.dto.OrderRequest;
 import com.chuange.diy.backend.model.dto.OrderResponse;
@@ -35,6 +36,7 @@ import static com.chuange.diy.backend.model.exception.AppError.ERROR1501;
 import static com.chuange.diy.backend.model.exception.AppError.ERROR1502;
 import static com.chuange.diy.backend.model.exception.AppError.ERROR1503;
 import static com.chuange.diy.backend.model.exception.AppError.ERROR1504;
+import static com.chuange.diy.backend.model.exception.AppError.ERROR310;
 
 @Service
 public class OrderService {
@@ -129,6 +131,19 @@ public class OrderService {
     }
 
     @Transactional(readOnly = true)
+    public List<OrderResponse> listMine(ShopUser principal) {
+        if (principal == null) {
+            throw new ServiceExceptionResponse(ERROR310, 401);
+        }
+        List<ShopOrder> orders = orderRepository.findByUser_IdOrderByIdDesc(principal.id);
+        List<OrderResponse> result = new ArrayList<>(orders.size());
+        for (ShopOrder order : orders) {
+            result.add(toResponse(order));
+        }
+        return result;
+    }
+
+    @Transactional(readOnly = true)
     public List<OrderResponse> listAllForAdmin() {
         List<ShopOrder> all = new ArrayList<>(orderRepository.findAll());
         all.sort(Comparator.comparing((ShopOrder o) -> o.id).reversed());
@@ -187,12 +202,12 @@ public class OrderService {
             ShopUser existing = userRepository.findById(request.userId)
                     .orElseThrow(() -> new ServiceExceptionResponse(ERROR1002, 404, "User not found"));
             existing.name = request.name.trim();
-            existing.phone = request.phone.trim();
+            existing.phone = new PhoneNumber("CN", "86", request.phone.trim()).normalized();
             return userRepository.save(existing);
         }
         ShopUser customer = new ShopUser();
         customer.name = request.name.trim();
-        customer.phone = request.phone.trim();
+        customer.phone = new PhoneNumber("CN", "86", request.phone.trim()).normalized();
         return userRepository.save(customer);
     }
 
@@ -211,7 +226,7 @@ public class OrderService {
         res.orderNo = order.orderNo;
         res.userId = order.user != null ? order.user.id : null;
         res.name = order.user != null ? order.user.name : "";
-        res.phone = order.user != null ? order.user.phone : "";
+        res.phone = (order.user != null && order.user.phone != null) ? order.user.phone.getFormatted() : "";
         res.address = order.address;
         res.totalPrice = order.totalPrice;
         res.status = order.status;

@@ -4,6 +4,7 @@ import com.chuange.diy.backend.model.db.AddressType;
 import com.chuange.diy.backend.model.db.ShopUser;
 import com.chuange.diy.backend.model.db.UserAddress;
 import com.chuange.diy.backend.model.db.embeddable.Address;
+import com.chuange.diy.backend.model.db.embeddable.PhoneNumber;
 import com.chuange.diy.backend.model.exception.ServiceExceptionResponse;
 import com.chuange.diy.backend.repository.ShopUserRepository;
 import com.chuange.diy.backend.repository.UserAddressRepository;
@@ -49,13 +50,12 @@ public class UserAddressService {
     public UserAddress create(Long userId,
                               AddressType type,
                               String recipientName,
-                              String phoneCountryCode,
-                              String phone,
+                              PhoneNumber phone,
                               Address address,
                               boolean setAsDefault) {
         ShopUser user = shopUserRepository.findById(userId)
                 .orElseThrow(() -> new ServiceExceptionResponse(ERROR310, 401));
-        validateFields(type, recipientName, phoneCountryCode, phone, address);
+        validateFields(type, recipientName, phone, address);
 
         boolean shouldBeDefault = setAsDefault
                 || !userAddressRepository.existsByUser_IdAndTypeAndIsDefaultTrue(userId, type);
@@ -69,7 +69,7 @@ public class UserAddressService {
         UserAddress entity = new UserAddress();
         entity.user = user;
         entity.type = type;
-        applyFields(entity, recipientName, phoneCountryCode, phone, address);
+        applyFields(entity, recipientName, phone, address);
         entity.isDefault = shouldBeDefault;
 
         UserAddress saved = userAddressRepository.save(entity);
@@ -82,15 +82,14 @@ public class UserAddressService {
                               Long addressId,
                               AddressType type,
                               String recipientName,
-                              String phoneCountryCode,
-                              String phone,
+                              PhoneNumber phone,
                               Address address,
                               Boolean setAsDefault) {
         UserAddress existing = userAddressRepository.findByIdAndUser_Id(addressId, userId)
                 .orElseThrow(() -> new ServiceExceptionResponse(ERROR1002, 404, "Address not found"));
 
         AddressType targetType = type != null ? type : existing.type;
-        validateFields(targetType, recipientName, phoneCountryCode, phone, address);
+        validateFields(targetType, recipientName, phone, address);
 
         boolean willBeDefault = Boolean.TRUE.equals(setAsDefault)
                 || (setAsDefault == null && existing.isDefault);
@@ -101,7 +100,7 @@ public class UserAddressService {
         }
 
         existing.type = targetType;
-        applyFields(existing, recipientName, phoneCountryCode, phone, address);
+        applyFields(existing, recipientName, phone, address);
         if (setAsDefault != null) {
             existing.isDefault = setAsDefault;
         }
@@ -149,8 +148,7 @@ public class UserAddressService {
 
     private void validateFields(AddressType type,
                                 String recipientName,
-                                String phoneCountryCode,
-                                String phone,
+                                PhoneNumber phone,
                                 Address address) {
         if (type == null) {
             throw new ServiceExceptionResponse(ERROR101, 400, "Address type is required");
@@ -158,7 +156,7 @@ public class UserAddressService {
         if (!UserValidator.isValidName(recipientName, true)) {
             throw new ServiceExceptionResponse(ERROR1009, 400, "Recipient name must be at most 80 characters");
         }
-        if (!PhoneValidator.isValidPhone(phoneCountryCode, phone, true)) {
+        if (!PhoneValidator.isValidPhone(phone, true)) {
             throw new ServiceExceptionResponse(ERROR1006, 400);
         }
         AddressValidator.validate(address, false);
@@ -166,15 +164,10 @@ public class UserAddressService {
 
     private void applyFields(UserAddress entity,
                              String recipientName,
-                             String phoneCountryCode,
-                             String phone,
+                             PhoneNumber phone,
                              Address address) {
         entity.recipientName = (recipientName == null || recipientName.isBlank()) ? null : recipientName.trim();
-        String cleanPhone = (phone == null || phone.isBlank()) ? null : phone.trim();
-        entity.phone = cleanPhone;
-        entity.phoneCountryCode = cleanPhone == null
-                ? null
-                : ((phoneCountryCode == null || phoneCountryCode.isBlank()) ? "+86" : phoneCountryCode.trim());
+        entity.phone = phone != null ? phone.normalized() : null;
         if (entity.address == null) {
             entity.address = new Address();
         }

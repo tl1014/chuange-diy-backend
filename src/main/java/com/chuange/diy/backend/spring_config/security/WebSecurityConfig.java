@@ -38,9 +38,9 @@ public class WebSecurityConfig {
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                        // 登录、注册、公开商品/分类查询、上传静态资源放行
+                        // 登录、注册、公开商品/分类查询、分享设计稿、上传静态资源放行
                         .requestMatchers("/api/auth/login", "/api/auth/register", "/public/**", "/uploads/**").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/products/**", "/api/categories").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/products/**", "/api/categories", "/api/designs/share/**").permitAll()
                         // 后台管理接口只允许 ADMIN
                         .requestMatchers("/api/admin/**", "/api/categories/admin").hasAnyAuthority(adminRoles)
                         .requestMatchers(HttpMethod.POST, "/api/products/**", "/api/categories/**", "/api/media/**").hasAnyAuthority(adminRoles)
