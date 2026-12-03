@@ -1,7 +1,10 @@
 package com.chuange.diy.backend.model.db;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
+import java.util.HashSet;
+import java.util.Set;
 
 @Entity
 @Table(name = "shop_user")
@@ -25,11 +28,19 @@ public class ShopUser {
  @Column(nullable = false, length = 80)
  public String name;
 
+ @Column(name = "phone_country_code", length = 10)
+ public String phoneCountryCode;
+
  @Column(nullable = false, length = 30)
- public String phone;
+ public String phone = "";
 
  @Column(length = 300)
  public String address;
+
+ @JsonIgnore
+ @OneToMany(mappedBy = "user", orphanRemoval = true, cascade = CascadeType.ALL)
+ @OrderBy("id")
+ public Set<UserAddress> addresses = new HashSet<>();
 
  @Column(name = "created_at", nullable = false, updatable = false)
  public LocalDateTime createdAt;
@@ -41,6 +52,9 @@ public class ShopUser {
   }
   if (role == null || role.isBlank()) {
    role = "USER";
+  }
+  if (phone == null) {
+   phone = "";
   }
  }
 }

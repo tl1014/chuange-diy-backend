@@ -8,6 +8,11 @@ import com.chuange.diy.backend.model.dto.ProductRequest;
 import com.chuange.diy.backend.model.dto.ProductResponse;
 import com.chuange.diy.backend.repository.CategoryRepository;
 import com.chuange.diy.backend.repository.ProductRepository;
+import jakarta.persistence.criteria.Predicate;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,6 +20,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -23,6 +29,8 @@ import java.util.Set;
 public class ProductService {
 
     private static final Set<String> VALID_DIY_TYPES = Set.of("BEAD", "DIRECTIONAL", "PENDANT");
+    private static final int DEFAULT_PAGE_SIZE = 12;
+    private static final int MAX_PAGE_SIZE = 100;
 
     private final ProductRepository productRepository;
     private final CategoryRepository categoryRepository;
@@ -37,51 +45,91 @@ public class ProductService {
     }
 
     @Transactional(readOnly = true)
-    public List<ProductResponse> searchEnabled(Long categoryId, String keyword) {
-        String q = keyword == null ? "" : keyword.trim();
-        List<Product> products;
-
-        if (categoryId == null) {
-            products = q.isEmpty()
-                    ? productRepository.findByEnabledTrueOrderByIdAsc()
-                    : productRepository.findByNameContainingIgnoreCaseAndEnabledTrueOrderByIdAsc(q);
-        } else {
-            List<Long> categoryIds = categoryService.getCategoryTreeIds(categoryId);
-            if (categoryIds.isEmpty()) {
-                return new ArrayList<>();
-            }
-            products = q.isEmpty()
-                    ? productRepository.findByCategory_IdInAndEnabledTrueOrderByIdAsc(categoryIds)
-                    : productRepository.findByCategory_IdInAndNameContainingIgnoreCaseAndEnabledTrueOrderByIdAsc(categoryIds, q);
-        }
-
-        List<ProductResponse> result = new ArrayList<>();
-        for (Product p : products) {
-            result.add(toResponse(p));
-        }
-        return result;
-    }
-
-    @Transactional(readOnly = true)
-    public ProductPageResponse searchEnabledPaged(Long categoryId, String keyword, Integer page, Integer size) {
+    public ProductPageResponse searchEnabledPaged(Long categoryId,
+                                                  String keyword,
+                                                  List<String> elementTypes,
+                                                  Integer page,
+                                                  Integer size) {
         int safePage = (page == null || page < 0) ? 0 : page;
-        int safeSize = (size == null || size < 1) ? 20 : Math.min(size, 100);
+        int safeSize = (size == null || size < 1) ? DEFAULT_PAGE_SIZE : Math.min(size, MAX_PAGE_SIZE);
 
-        List<ProductResponse> allMatched = searchEnabled(categoryId, keyword);
-        int totalElements = allMatched.size();
-        int fromIndex = Math.min(safePage * safeSize, totalElements);
-        int toIndex = Math.min(fromIndex + safeSize, totalElements);
+        List<Long> categoryIds = null;
+        if (categoryId != null) {
+            categoryIds = categoryService.getCategoryTreeIds(categoryId);
+            if (categoryIds.isEmpty()) {
+                return emptyPage(safePage, safeSize);
+            }
+        }
 
-        List<ProductResponse> content = new ArrayList<>(allMatched.subList(fromIndex, toIndex));
-        int totalPages = (int) Math.ceil((double) totalElements / safeSize);
+        Set<ElementType> parsedElements = EnumSet.noneOf(ElementType.class);
+        boolean hasElementFilter = false;
+        if (elementTypes != null) {
+            for (String raw : elementTypes) {
+                if (raw == null) {
+                    continue;
+                }
+                for (String token : raw.split(",")) {
+                    String trimmed = token.trim();
+                    if (trimmed.isEmpty()) {
+                        continue;
+                    }
+                    hasElementFilter = true;
+                    try {
+                        parsedElements.add(ElementType.valueOf(trimmed.toUpperCase(Locale.ROOT)));
+                    } catch (IllegalArgumentException ignored) {
+                        // 忽略无效枚举值，若全部无效则返回空页
+                    }
+                }
+            }
+        }
+        if (hasElementFilter && parsedElements.isEmpty()) {
+            return emptyPage(safePage, safeSize);
+        }
+
+        String q = keyword == null ? "" : keyword.trim();
+        final List<Long> finalCategoryIds = categoryIds;
+        final Set<ElementType> finalElements = parsedElements;
+
+        Specification<Product> spec = (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            predicates.add(cb.isTrue(root.get("enabled")));
+            if (finalCategoryIds != null) {
+                predicates.add(root.get("category").get("id").in(finalCategoryIds));
+            }
+            if (!q.isEmpty()) {
+                predicates.add(cb.like(cb.lower(root.get("name")), "%" + q.toLowerCase(Locale.ROOT) + "%"));
+            }
+            if (!finalElements.isEmpty()) {
+                predicates.add(root.get("elementType").in(finalElements));
+            }
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
+
+        PageRequest pageable = PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.ASC, "id"));
+        Page<Product> pageResult = productRepository.findAll(spec, pageable);
+
+        List<ProductResponse> content = new ArrayList<>(pageResult.getNumberOfElements());
+        for (Product p : pageResult.getContent()) {
+            content.add(toResponse(p));
+        }
 
         ProductPageResponse pageResponse = new ProductPageResponse();
         pageResponse.content = content;
-        pageResponse.page = safePage;
-        pageResponse.size = safeSize;
-        pageResponse.totalElements = totalElements;
-        pageResponse.totalPages = totalPages;
+        pageResponse.page = pageResult.getNumber();
+        pageResponse.size = pageResult.getSize();
+        pageResponse.totalElements = pageResult.getTotalElements();
+        pageResponse.totalPages = pageResult.getTotalPages();
         return pageResponse;
+    }
+
+    private ProductPageResponse emptyPage(int page, int size) {
+        ProductPageResponse res = new ProductPageResponse();
+        res.content = new ArrayList<>();
+        res.page = page;
+        res.size = size;
+        res.totalElements = 0L;
+        res.totalPages = 0;
+        return res;
     }
 
     @Transactional(readOnly = true)

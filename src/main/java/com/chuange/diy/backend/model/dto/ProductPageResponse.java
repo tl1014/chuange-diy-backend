@@ -6,6 +6,6 @@ public class ProductPageResponse {
     public List<ProductResponse> content;
     public Integer page;
     public Integer size;
-    public Integer totalElements;
+    public Long totalElements;
     public Integer totalPages;
 }
