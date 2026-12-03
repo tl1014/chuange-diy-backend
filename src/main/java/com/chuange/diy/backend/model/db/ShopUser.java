@@ -2,6 +2,7 @@ package com.chuange.diy.backend.model.db;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
+import org.hibernate.annotations.SQLRestriction;
 import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.Set;
@@ -34,13 +35,17 @@ public class ShopUser {
  @Column(nullable = false, length = 30)
  public String phone = "";
 
- @Column(length = 300)
- public String address;
+ @JsonIgnore
+ @OneToMany(mappedBy = "user", orphanRemoval = true, cascade = CascadeType.ALL)
+ @SQLRestriction("address_type = 'SHIPPING'")
+ @OrderBy("isDefault DESC, id ASC")
+ public Set<UserAddress> shippingAddresses = new HashSet<>();
 
  @JsonIgnore
  @OneToMany(mappedBy = "user", orphanRemoval = true, cascade = CascadeType.ALL)
- @OrderBy("id")
- public Set<UserAddress> addresses = new HashSet<>();
+ @SQLRestriction("address_type = 'BILLING'")
+ @OrderBy("isDefault DESC, id ASC")
+ public Set<UserAddress> billingAddresses = new HashSet<>();
 
  @Column(name = "created_at", nullable = false, updatable = false)
  public LocalDateTime createdAt;

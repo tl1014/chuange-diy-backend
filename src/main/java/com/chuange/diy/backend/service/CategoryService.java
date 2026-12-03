@@ -3,12 +3,12 @@ package com.chuange.diy.backend.service;
 import com.chuange.diy.backend.controller.CategoryController.CategoryForm;
 import com.chuange.diy.backend.controller.CategoryController.CategoryView;
 import com.chuange.diy.backend.model.db.Category;
+import com.chuange.diy.backend.model.exception.ServiceExceptionResponse;
 import com.chuange.diy.backend.repository.CategoryRepository;
 import com.chuange.diy.backend.repository.ProductRepository;
-import org.springframework.http.HttpStatus;
+import com.chuange.diy.backend.service.validator.CategoryValidator;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -16,12 +16,14 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
-import java.util.regex.Pattern;
+
+import static com.chuange.diy.backend.model.exception.AppError.ERROR1201;
+import static com.chuange.diy.backend.model.exception.AppError.ERROR1202;
+import static com.chuange.diy.backend.model.exception.AppError.ERROR1203;
+import static com.chuange.diy.backend.model.exception.AppError.ERROR1204;
 
 @Service
 public class CategoryService {
-
-    private static final Pattern CODE_PATTERN = Pattern.compile("[A-Za-z0-9_-]{2,60}");
 
     private final CategoryRepository categoryRepository;
     private final ProductRepository productRepository;
@@ -58,7 +60,7 @@ public class CategoryService {
     @Transactional
     public CategoryView update(Long id, CategoryForm form) {
         Category category = categoryRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "分类不存在"));
+                .orElseThrow(() -> new ServiceExceptionResponse(ERROR1201, 404));
         validate(form, id);
         applyForm(category, form);
         return toView(categoryRepository.save(category));
@@ -67,15 +69,15 @@ public class CategoryService {
     @Transactional
     public void delete(Long id) {
         Category category = categoryRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "分类不存在"));
+                .orElseThrow(() -> new ServiceExceptionResponse(ERROR1201, 404));
 
         boolean hasChildren = categoryRepository.findAll().stream()
                 .anyMatch(item -> item.parent != null && Objects.equals(item.parent.id, id));
         if (hasChildren) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "该分类下还有子分类，请先删除或移动子分类");
+            throw new ServiceExceptionResponse(ERROR1203, 409, "Category still has subcategories");
         }
         if (productRepository.existsByCategory_Id(id)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "该分类下仍有商品，请先移动或删除商品");
+            throw new ServiceExceptionResponse(ERROR1203, 409, "Category still has products");
         }
         categoryRepository.delete(category);
     }
@@ -105,15 +107,7 @@ public class CategoryService {
     }
 
     private void validate(CategoryForm form, Long currentId) {
-        if (form == null || form.name() == null || form.name().trim().isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "分类名称不能为空");
-        }
-        if (form.name().trim().length() > 60) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "分类名称不能超过60个字符");
-        }
-        if (form.code() == null || !CODE_PATTERN.matcher(form.code().trim()).matches()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "分类编码需为2-60位字母、数字、下划线或短横线");
-        }
+        CategoryValidator.validateForm(form);
 
         String normalizedCode = form.code().trim();
         boolean duplicate = categoryRepository.findAll().stream().anyMatch(item ->
@@ -121,24 +115,24 @@ public class CategoryService {
                         && item.code.equalsIgnoreCase(normalizedCode)
                         && !Objects.equals(item.id, currentId));
         if (duplicate) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "分类编码已经存在");
+            throw new ServiceExceptionResponse(ERROR1202, 409);
         }
 
         if (form.parentId() != null) {
             if (Objects.equals(form.parentId(), currentId)) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "不能将分类设置为自己的父级");
+                throw new ServiceExceptionResponse(ERROR1204, 400, "Category cannot be its own parent");
             }
             Category parent = categoryRepository.findById(form.parentId())
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "所选父级分类不存在"));
+                    .orElseThrow(() -> new ServiceExceptionResponse(ERROR1201, 400, "Parent category not found"));
 
             Set<Long> visited = new HashSet<>();
             Category cursor = parent;
             while (cursor != null) {
                 if (!visited.add(cursor.id)) {
-                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "现有分类层级存在循环，请先修复");
+                    throw new ServiceExceptionResponse(ERROR1204, 400, "Existing category hierarchy contains a cycle");
                 }
                 if (Objects.equals(cursor.id, currentId)) {
-                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "不能将自己的下级分类设为父级");
+                    throw new ServiceExceptionResponse(ERROR1204, 400, "Cannot set a descendant category as parent");
                 }
                 cursor = cursor.parent;
             }
@@ -153,7 +147,7 @@ public class CategoryService {
         category.parent = form.parentId() == null
                 ? null
                 : categoryRepository.findById(form.parentId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "父级分类不存在"));
+                .orElseThrow(() -> new ServiceExceptionResponse(ERROR1201, 400, "Parent category not found"));
     }
 
     private CategoryView toView(Category category) {

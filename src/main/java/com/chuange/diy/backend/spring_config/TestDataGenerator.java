@@ -101,10 +101,11 @@ public class TestDataGenerator implements ApplicationRunner {
                 .orElseGet(() -> {
                     ShopUser u = new ShopUser();
                     u.username = "seed-guest";
+                    u.email = "guest@chuange-diy.local";
                     u.role = "USER";
                     u.name = "测试访客";
+                    u.phoneCountryCode = "+86";
                     u.phone = "13800000000";
-                    u.address = "贵阳市观山湖区测试地址";
                     return shopUserRepository.save(u);
                 });
 
@@ -129,7 +130,7 @@ public class TestDataGenerator implements ApplicationRunner {
             order.totalPrice = new BigDecimal("10.00");
             order.status = "PENDING";
             order.paymentMethod = "SIMULATED";
-            order.address = adminUser.address;
+            order.address = "贵阳市观山湖区测试中心";
             ShopOrder savedOrder = shopOrderRepository.save(order);
 
             ShopOrderItem item1 = new ShopOrderItem();
@@ -171,8 +172,8 @@ public class TestDataGenerator implements ApplicationRunner {
                             : "admin123456";
                     admin.role = "ADMIN";
                     admin.name = "开发全能管理员";
+                    admin.phoneCountryCode = "+86";
                     admin.phone = "13900000000";
-                    admin.address = "贵阳市观山湖区测试中心";
                     return shopUserRepository.save(admin);
                 });
     }

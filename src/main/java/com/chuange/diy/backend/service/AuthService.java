@@ -120,7 +120,6 @@ public class AuthService {
         profile.put("name", user.name == null ? "" : user.name);
         profile.put("phoneCountryCode", user.phoneCountryCode == null ? "" : user.phoneCountryCode);
         profile.put("phone", user.phone == null ? "" : user.phone);
-        profile.put("address", user.address == null ? "" : user.address);
         profile.put("shippingAddresses", shippingAddresses);
         profile.put("billingAddresses", billingAddresses);
         profile.put("role", user.role);

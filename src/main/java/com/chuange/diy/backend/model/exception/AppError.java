@@ -20,7 +20,27 @@ public enum AppError implements Error {
     ERROR1008("Email format is invalid", 1008),
     ERROR1009("Display name format or length is invalid", 1009),
     ERROR1010("Address format or length is invalid", 1010),
-    ERROR1047("Failed due to concurrent modification. Please try again", 1047);
+    ERROR1047("Failed due to concurrent modification. Please try again", 1047),
+
+    ERROR1101("Invalid image file or format", 1101),
+    ERROR1102("Failed to save image to storage", 1102),
+
+    ERROR1201("Category not found", 1201),
+    ERROR1202("Category code already exists", 1202),
+    ERROR1203("Category cannot be deleted because it has subcategories or products", 1203),
+    ERROR1204("Invalid category hierarchy", 1204),
+
+    ERROR1301("Product not found", 1301),
+    ERROR1302("Product is unavailable", 1302),
+    ERROR1303("Insufficient product stock", 1303),
+
+    ERROR1401("Design items cannot be empty", 1401),
+    ERROR1402("Failed to serialize design data", 1402),
+
+    ERROR1501("Order not found", 1501),
+    ERROR1502("Order has already been paid", 1502),
+    ERROR1503("Current order status does not allow payment", 1503),
+    ERROR1504("Paid order cannot be cancelled directly", 1504);
 
     private final String description;
     private final int code;

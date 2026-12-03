@@ -10,7 +10,6 @@ import static com.chuange.diy.backend.model.exception.AppError.ERROR1007;
 import static com.chuange.diy.backend.model.exception.AppError.ERROR1008;
 import static com.chuange.diy.backend.model.exception.AppError.ERROR1009;
 import static com.chuange.diy.backend.model.exception.AppError.ERROR101;
-import static com.chuange.diy.backend.model.exception.AppError.ERROR1010;
 import static com.chuange.diy.backend.model.exception.AppError.ERROR106;
 
 public class UserValidator {
@@ -96,13 +95,6 @@ public class UserValidator {
             return skipMandatory;
         }
         return !ComparisonUtils.isStringLongerThan(name.trim(), 80);
-    }
-
-    public static boolean isValidAddress(String address, boolean skipMandatory) {
-        if (address == null || address.isBlank()) {
-            return skipMandatory;
-        }
-        return !ComparisonUtils.isStringLongerThan(address.trim(), 300);
     }
 
     private UserValidator() {

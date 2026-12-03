@@ -5,29 +5,36 @@ import com.chuange.diy.backend.model.db.Product;
 import com.chuange.diy.backend.model.db.ShopOrder;
 import com.chuange.diy.backend.model.db.ShopOrderItem;
 import com.chuange.diy.backend.model.db.ShopUser;
-import com.chuange.diy.backend.model.dto.OrderItemRequest;
 import com.chuange.diy.backend.model.dto.OrderItemResponse;
 import com.chuange.diy.backend.model.dto.OrderRequest;
 import com.chuange.diy.backend.model.dto.OrderResponse;
+import com.chuange.diy.backend.model.exception.ServiceExceptionResponse;
 import com.chuange.diy.backend.repository.DiyDesignRepository;
 import com.chuange.diy.backend.repository.ProductRepository;
 import com.chuange.diy.backend.repository.ShopOrderItemRepository;
 import com.chuange.diy.backend.repository.ShopOrderRepository;
 import com.chuange.diy.backend.repository.ShopUserRepository;
-import org.springframework.http.HttpStatus;
+import com.chuange.diy.backend.service.validator.OrderValidator;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+
+import static com.chuange.diy.backend.model.exception.AppError.ERROR1002;
+import static com.chuange.diy.backend.model.exception.AppError.ERROR1301;
+import static com.chuange.diy.backend.model.exception.AppError.ERROR1302;
+import static com.chuange.diy.backend.model.exception.AppError.ERROR1303;
+import static com.chuange.diy.backend.model.exception.AppError.ERROR1501;
+import static com.chuange.diy.backend.model.exception.AppError.ERROR1502;
+import static com.chuange.diy.backend.model.exception.AppError.ERROR1503;
+import static com.chuange.diy.backend.model.exception.AppError.ERROR1504;
 
 @Service
 public class OrderService {
@@ -55,25 +62,7 @@ public class OrderService {
 
     @Transactional
     public OrderResponse createOrder(OrderRequest request) {
-        if (request == null || isBlank(request.name) || isBlank(request.phone) || isBlank(request.address)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "请完整填写收货人、手机号和收货地址");
-        }
-        if (request.items == null || request.items.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "订单商品不能为空");
-        }
-
-        Map<Long, Integer> grouped = new LinkedHashMap<>();
-        for (OrderItemRequest line : request.items) {
-            if (line == null || line.productId == null || line.quantity == null
-                    || line.quantity < 1 || line.quantity > 999) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "商品数量格式不正确，请确认数量为正整数");
-            }
-            int qty = grouped.getOrDefault(line.productId, 0) + line.quantity;
-            if (qty > 999) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "单个商品数量不能超过999");
-            }
-            grouped.put(line.productId, qty);
-        }
+        Map<Long, Integer> grouped = OrderValidator.validateAndGroupItems(request);
 
         ShopUser user = resolveCustomer(request);
 
@@ -92,12 +81,12 @@ public class OrderService {
         List<ShopOrderItem> orderItems = new ArrayList<>();
         for (Map.Entry<Long, Integer> entry : grouped.entrySet()) {
             Product product = productRepository.findById(entry.getKey())
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "商品不存在"));
+                    .orElseThrow(() -> new ServiceExceptionResponse(ERROR1301, 400));
             if (!Boolean.TRUE.equals(product.enabled)) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "商品已下架：" + product.name);
+                throw new ServiceExceptionResponse(ERROR1302, 400, product.name);
             }
             if (product.stock == null || product.stock < entry.getValue()) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "商品库存不足：" + product.name);
+                throw new ServiceExceptionResponse(ERROR1303, 409, product.name);
             }
 
             ShopOrderItem item = new ShopOrderItem();
@@ -135,7 +124,7 @@ public class OrderService {
     @Transactional(readOnly = true)
     public OrderResponse getOrder(Long id) {
         ShopOrder order = orderRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "订单不存在"));
+                .orElseThrow(() -> new ServiceExceptionResponse(ERROR1501, 404));
         return toResponse(order);
     }
 
@@ -154,21 +143,21 @@ public class OrderService {
     @Transactional
     public OrderResponse payOrder(Long id) {
         ShopOrder order = orderRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "订单不存在"));
+                .orElseThrow(() -> new ServiceExceptionResponse(ERROR1501, 404));
         if ("PAID".equals(order.status)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "该订单已经支付");
+            throw new ServiceExceptionResponse(ERROR1502, 400);
         }
         if (!"PENDING".equals(order.status)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "当前订单状态不可支付");
+            throw new ServiceExceptionResponse(ERROR1503, 400);
         }
 
         List<ShopOrderItem> lines = orderItemRepository.findByOrder_Id(id);
         for (ShopOrderItem line : lines) {
             Product product = productRepository.findById(line.productId)
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "商品不存在：" + line.productName));
+                    .orElseThrow(() -> new ServiceExceptionResponse(ERROR1301, 400, line.productName));
             int currentStock = product.stock == null ? 0 : product.stock;
             if (currentStock < line.quantity) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "库存不足：" + line.productName);
+                throw new ServiceExceptionResponse(ERROR1303, 409, line.productName);
             }
             product.stock = currentStock - line.quantity;
             productRepository.save(product);
@@ -184,9 +173,9 @@ public class OrderService {
     @Transactional
     public OrderResponse cancelOrder(Long id) {
         ShopOrder order = orderRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "订单不存在"));
+                .orElseThrow(() -> new ServiceExceptionResponse(ERROR1501, 404));
         if ("PAID".equals(order.status)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "已支付订单不能直接取消，请走退款流程");
+            throw new ServiceExceptionResponse(ERROR1504, 400);
         }
         order.status = "CANCELLED";
         order = orderRepository.save(order);
@@ -196,16 +185,14 @@ public class OrderService {
     private ShopUser resolveCustomer(OrderRequest request) {
         if (request.userId != null) {
             ShopUser existing = userRepository.findById(request.userId)
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "关联用户不存在"));
+                    .orElseThrow(() -> new ServiceExceptionResponse(ERROR1002, 404, "User not found"));
             existing.name = request.name.trim();
             existing.phone = request.phone.trim();
-            existing.address = request.address.trim();
             return userRepository.save(existing);
         }
         ShopUser customer = new ShopUser();
         customer.name = request.name.trim();
         customer.phone = request.phone.trim();
-        customer.address = request.address.trim();
         return userRepository.save(customer);
     }
 
@@ -246,9 +233,5 @@ public class OrderService {
         }
         res.items = itemList;
         return res;
-    }
-
-    private boolean isBlank(String s) {
-        return s == null || s.trim().isEmpty();
     }
 }

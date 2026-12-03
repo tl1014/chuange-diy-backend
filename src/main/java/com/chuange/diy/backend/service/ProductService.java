@@ -6,29 +6,30 @@ import com.chuange.diy.backend.model.db.Product;
 import com.chuange.diy.backend.model.dto.ProductPageResponse;
 import com.chuange.diy.backend.model.dto.ProductRequest;
 import com.chuange.diy.backend.model.dto.ProductResponse;
+import com.chuange.diy.backend.model.exception.ServiceExceptionResponse;
 import com.chuange.diy.backend.repository.CategoryRepository;
 import com.chuange.diy.backend.repository.ProductRepository;
+import com.chuange.diy.backend.service.validator.ProductValidator;
 import jakarta.persistence.criteria.Predicate;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
-import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
+import static com.chuange.diy.backend.model.exception.AppError.ERROR1201;
+import static com.chuange.diy.backend.model.exception.AppError.ERROR1301;
+
 @Service
 public class ProductService {
 
-    private static final Set<String> VALID_DIY_TYPES = Set.of("BEAD", "DIRECTIONAL", "PENDANT");
     private static final int DEFAULT_PAGE_SIZE = 12;
     private static final int MAX_PAGE_SIZE = 100;
 
@@ -135,13 +136,13 @@ public class ProductService {
     @Transactional(readOnly = true)
     public ProductResponse getById(Long id) {
         Product product = productRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "商品不存在"));
+                .orElseThrow(() -> new ServiceExceptionResponse(ERROR1301, 404));
         return toResponse(product);
     }
 
     @Transactional
     public ProductResponse create(ProductRequest form) {
-        validateForm(form);
+        ProductValidator.validate(form);
         Product product = new Product();
         applyForm(product, form);
         return toResponse(productRepository.save(product));
@@ -149,9 +150,9 @@ public class ProductService {
 
     @Transactional
     public ProductResponse update(Long id, ProductRequest form) {
-        validateForm(form);
+        ProductValidator.validate(form);
         Product product = productRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "商品不存在"));
+                .orElseThrow(() -> new ServiceExceptionResponse(ERROR1301, 404));
         applyForm(product, form);
         return toResponse(productRepository.save(product));
     }
@@ -159,39 +160,16 @@ public class ProductService {
     @Transactional
     public void delete(Long id) {
         if (!productRepository.existsById(id)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "商品不存在");
+            throw new ServiceExceptionResponse(ERROR1301, 404);
         }
         productRepository.deleteById(id);
     }
 
-    private void validateForm(ProductRequest form) {
-        if (form == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "商品参数不能为空");
-        }
-        if (form.name == null || form.name.trim().isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "商品名称不能为空");
-        }
-        if (form.categoryId == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "请选择商品分类");
-        }
-        if (form.price == null || form.price.compareTo(BigDecimal.ZERO) < 0) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "商品价格不能为负数");
-        }
-        if (form.stock != null && form.stock < 0) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "商品库存不能为负数");
-        }
-    }
-
     private void applyForm(Product product, ProductRequest form) {
         Category category = categoryRepository.findById(form.categoryId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "商品分类不存在"));
+                .orElseThrow(() -> new ServiceExceptionResponse(ERROR1201, 400));
 
-        String diyType = (form.diyType == null || form.diyType.isBlank())
-                ? "BEAD"
-                : form.diyType.trim().toUpperCase(Locale.ROOT);
-        if (!VALID_DIY_TYPES.contains(diyType)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "DIY摆放类型无效");
-        }
+        String diyType = ProductValidator.normalizeDiyType(form.diyType);
 
         product.category = category;
         product.name = form.name.trim();

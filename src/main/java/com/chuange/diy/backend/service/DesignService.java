@@ -6,20 +6,24 @@ import com.chuange.diy.backend.model.db.ShopUser;
 import com.chuange.diy.backend.model.dto.DesignItemDto;
 import com.chuange.diy.backend.model.dto.DesignRequest;
 import com.chuange.diy.backend.model.dto.DesignResponse;
+import com.chuange.diy.backend.model.exception.ServiceExceptionResponse;
 import com.chuange.diy.backend.repository.DiyDesignRepository;
 import com.chuange.diy.backend.repository.ProductRepository;
 import com.chuange.diy.backend.repository.ShopUserRepository;
+import com.chuange.diy.backend.service.validator.DesignValidator;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
+
+import static com.chuange.diy.backend.model.exception.AppError.ERROR1002;
+import static com.chuange.diy.backend.model.exception.AppError.ERROR1301;
+import static com.chuange.diy.backend.model.exception.AppError.ERROR1402;
 
 @Service
 public class DesignService {
@@ -41,14 +45,9 @@ public class DesignService {
 
     @Transactional
     public DesignResponse saveDesign(DesignRequest request) {
-        if (request == null || request.userId == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "缺少用户信息");
-        }
+        DesignValidator.validateSave(request);
         ShopUser user = userRepository.findById(request.userId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "用户不存在"));
-        if (request.items == null || request.items.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "DIY方案不能为空");
-        }
+                .orElseThrow(() -> new ServiceExceptionResponse(ERROR1002, 404, "User not found"));
 
         DiyDesign design = new DiyDesign();
         design.user = user;
@@ -93,17 +92,12 @@ public class DesignService {
     }
 
     public BigDecimal calculateTotal(List<DesignItemDto> items) {
+        DesignValidator.validateItems(items);
         BigDecimal sum = BigDecimal.ZERO;
         for (DesignItemDto item : items) {
-            if (item == null || item.productId == null) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "DIY商品数据缺少商品编号");
-            }
             int quantity = item.quantity == null ? 1 : item.quantity;
-            if (quantity < 1 || quantity > 999) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "商品数量格式不正确，请确认数量为正整数");
-            }
             Product product = productRepository.findById(item.productId)
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "商品不存在"));
+                    .orElseThrow(() -> new ServiceExceptionResponse(ERROR1301, 400));
             sum = sum.add(product.price.multiply(BigDecimal.valueOf(quantity)));
         }
         return sum;
@@ -113,7 +107,7 @@ public class DesignService {
         try {
             return objectMapper.writeValueAsString(obj);
         } catch (Exception e) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "DIY数据序列化失败");
+            throw new ServiceExceptionResponse(ERROR1402, 400);
         }
     }
 
