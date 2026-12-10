@@ -124,19 +124,22 @@ public class OrderService {
 
         order.totalPrice = total;
 
-        DiyDesign snapshotDesign = new DiyDesign();
-        snapshotDesign.user = user;
-        snapshotDesign.title = "订单DIY方案 " + order.orderNo;
-        snapshotDesign.wristCm = request.wristCm == null ? new BigDecimal("16") : request.wristCm;
-        snapshotDesign.totalPrice = total;
-        snapshotDesign.imageUrl = request.designImageUrl;
-        Object rawDesignItems = (request.designItems == null || request.designItems.isEmpty())
-                ? request.items
-                : request.designItems;
-        snapshotDesign.designJson = designService.writeJson(rawDesignItems);
-        snapshotDesign = designRepository.save(snapshotDesign);
-
-        order.design = snapshotDesign;
+        boolean hasDiyDesign = (request.designItems != null && !request.designItems.isEmpty())
+                || (request.designImageUrl != null && !request.designImageUrl.isBlank());
+        if (hasDiyDesign) {
+            DiyDesign snapshotDesign = new DiyDesign();
+            snapshotDesign.user = user;
+            snapshotDesign.title = "订单DIY方案 " + order.orderNo;
+            snapshotDesign.wristCm = request.wristCm == null ? new BigDecimal("16") : request.wristCm;
+            snapshotDesign.totalPrice = total;
+            snapshotDesign.imageUrl = request.designImageUrl;
+            Object rawDesignItems = (request.designItems == null || request.designItems.isEmpty())
+                    ? request.items
+                    : request.designItems;
+            snapshotDesign.designJson = designService.writeJson(rawDesignItems);
+            snapshotDesign = designRepository.save(snapshotDesign);
+            order.design = snapshotDesign;
+        }
         order = orderRepository.save(order);
         return toResponse(order);
     }
@@ -296,9 +299,22 @@ public class OrderService {
         res.checkoutUrl = order.checkoutUrl;
         res.paidAt = order.paidAt;
         res.createdAt = order.createdAt;
+        res.wristCm = order.design == null ? null : order.design.wristCm;
         res.designImageUrl = order.design == null ? null : order.design.imageUrl;
 
         List<ShopOrderItem> lines = orderItemRepository.findByOrder_Id(order.id);
+        List<Long> productIds = lines.stream()
+                .map(x -> x.productId)
+                .filter(java.util.Objects::nonNull)
+                .distinct()
+                .toList();
+        Map<Long, Product> productMap = new java.util.HashMap<>();
+        if (!productIds.isEmpty()) {
+            for (Product p : productRepository.findAllById(productIds)) {
+                productMap.put(p.id, p);
+            }
+        }
+
         List<OrderItemResponse> itemList = new ArrayList<>();
         for (ShopOrderItem x : lines) {
             OrderItemResponse itemRes = new OrderItemResponse();
@@ -307,6 +323,8 @@ public class OrderService {
             itemRes.quantity = x.quantity;
             itemRes.unitPrice = x.unitPrice;
             itemRes.diameterMm = x.diameterMm == null ? BigDecimal.ZERO : x.diameterMm;
+            Product prod = productMap.get(x.productId);
+            itemRes.imageUrl = prod != null ? prod.imageUrl : null;
             itemList.add(itemRes);
         }
         res.items = itemList;

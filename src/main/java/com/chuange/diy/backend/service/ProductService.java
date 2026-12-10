@@ -3,6 +3,7 @@ package com.chuange.diy.backend.service;
 import com.chuange.diy.backend.model.db.Category;
 import com.chuange.diy.backend.model.db.ElementType;
 import com.chuange.diy.backend.model.db.Product;
+import com.chuange.diy.backend.model.db.ProductType;
 import com.chuange.diy.backend.model.dto.ProductPageResponse;
 import com.chuange.diy.backend.model.dto.ProductRequest;
 import com.chuange.diy.backend.model.dto.ProductResponse;
@@ -49,6 +50,7 @@ public class ProductService {
     public ProductPageResponse searchEnabledPaged(Long categoryId,
                                                   String keyword,
                                                   List<String> elementTypes,
+                                                  ProductType productType,
                                                   Integer page,
                                                   Integer size) {
         int safePage = (page == null || page < 0) ? 0 : page;
@@ -94,6 +96,14 @@ public class ProductService {
         Specification<Product> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             predicates.add(cb.isTrue(root.get("enabled")));
+            if (productType == ProductType.DIY_MATERIAL) {
+                predicates.add(cb.or(
+                        cb.equal(root.get("productType"), ProductType.DIY_MATERIAL),
+                        cb.isNull(root.get("productType"))
+                ));
+            } else if (productType == ProductType.FINISHED_PRODUCT) {
+                predicates.add(cb.equal(root.get("productType"), ProductType.FINISHED_PRODUCT));
+            }
             if (finalCategoryIds != null) {
                 predicates.add(root.get("category").get("id").in(finalCategoryIds));
             }
@@ -169,22 +179,33 @@ public class ProductService {
         Category category = categoryRepository.findById(form.categoryId)
                 .orElseThrow(() -> new ServiceExceptionResponse(ERROR1201, 400));
 
-        String diyType = ProductValidator.normalizeDiyType(form.diyType);
+        ProductType type = form.productType == null ? ProductType.DIY_MATERIAL : form.productType;
 
         product.category = category;
+        product.productType = type;
         product.name = form.name.trim();
         product.sku = form.sku == null ? null : form.sku.trim();
         product.imageUrl = form.imageUrl;
-        product.diameterMm = form.diameterMm;
-        product.diyType = diyType;
-        product.widthMm = "BEAD".equals(diyType) ? form.diameterMm : form.widthMm;
-        product.heightMm = "BEAD".equals(diyType) ? form.diameterMm : form.heightMm;
         product.price = form.price;
         product.weight = form.weight;
-        product.elementType = form.elementType == null ? ElementType.GOLD : form.elementType;
         product.description = form.description;
         product.stock = form.stock == null ? 0 : form.stock;
         product.enabled = form.enabled == null ? Boolean.TRUE : form.enabled;
+
+        if (type == ProductType.FINISHED_PRODUCT) {
+            product.diameterMm = form.diameterMm;
+            product.diyType = null;
+            product.widthMm = form.widthMm;
+            product.heightMm = form.heightMm;
+            product.elementType = form.elementType;
+        } else {
+            String diyType = ProductValidator.normalizeDiyType(form.diyType);
+            product.diameterMm = form.diameterMm;
+            product.diyType = diyType;
+            product.widthMm = "BEAD".equals(diyType) ? form.diameterMm : form.widthMm;
+            product.heightMm = "BEAD".equals(diyType) ? form.diameterMm : form.heightMm;
+            product.elementType = form.elementType == null ? ElementType.GOLD : form.elementType;
+        }
     }
 
     private ProductResponse toResponse(Product p) {
@@ -195,6 +216,7 @@ public class ProductService {
             res.categoryName = p.category.name;
             res.categoryCode = p.category.code;
         }
+        res.productType = p.productType == null ? ProductType.DIY_MATERIAL : p.productType;
         res.name = p.name;
         res.sku = p.sku;
         res.imageUrl = p.imageUrl;

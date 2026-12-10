@@ -1,5 +1,6 @@
 package com.chuange.diy.backend.service.validator;
 
+import com.chuange.diy.backend.model.db.ProductType;
 import com.chuange.diy.backend.model.dto.ProductRequest;
 import com.chuange.diy.backend.model.exception.ServiceExceptionResponse;
 
@@ -29,7 +30,10 @@ public class ProductValidator {
         if (form.stock != null && form.stock < 0) {
             throw new ServiceExceptionResponse(ERROR1001, 400, "Product stock must be non-negative");
         }
-        normalizeDiyType(form.diyType);
+        ProductType type = form.productType == null ? ProductType.DIY_MATERIAL : form.productType;
+        if (type == ProductType.DIY_MATERIAL) {
+            normalizeDiyType(form.diyType);
+        }
     }
 
     public static String normalizeDiyType(String rawDiyType) {

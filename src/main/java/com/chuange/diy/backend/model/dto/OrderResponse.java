@@ -20,6 +20,7 @@ public class OrderResponse {
     public String checkoutUrl;
     public LocalDateTime paidAt;
     public LocalDateTime createdAt;
+    public BigDecimal wristCm;
     public String designImageUrl;
     public List<OrderItemResponse> items;
 }

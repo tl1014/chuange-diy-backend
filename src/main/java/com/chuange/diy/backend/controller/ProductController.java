@@ -1,6 +1,7 @@
 package com.chuange.diy.backend.controller;
 
 import com.chuange.diy.backend.lib.LogHelper;
+import com.chuange.diy.backend.model.db.ProductType;
 import com.chuange.diy.backend.model.dto.ProductPageResponse;
 import com.chuange.diy.backend.model.dto.ProductRequest;
 import com.chuange.diy.backend.model.dto.ProductResponse;
@@ -36,11 +37,12 @@ public class ProductController {
             @RequestParam(required = false) Long categoryId,
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) List<String> elementTypes,
+            @RequestParam(required = false) ProductType productType,
             @RequestParam(required = false, defaultValue = "0") Integer page,
             @RequestParam(required = false, defaultValue = "12") Integer size) {
         LogHelper.logRequest(logger, "list products (categoryId=" + categoryId + ", keyword=" + keyword
-                + ", elementTypes=" + elementTypes + ", page=" + page + ", size=" + size + ")");
-        ProductPageResponse res = productService.searchEnabledPaged(categoryId, keyword, elementTypes, page, size);
+                + ", elementTypes=" + elementTypes + ", productType=" + productType + ", page=" + page + ", size=" + size + ")");
+        ProductPageResponse res = productService.searchEnabledPaged(categoryId, keyword, elementTypes, productType, page, size);
         LogHelper.logResponse(logger, Map.of("page", res.page, "size", res.size, "totalElements", res.totalElements));
         return res;
     }

@@ -1,11 +1,13 @@
 package com.chuange.diy.backend.model.dto;
 
 import com.chuange.diy.backend.model.db.ElementType;
+import com.chuange.diy.backend.model.db.ProductType;
 
 import java.math.BigDecimal;
 
 public class ProductRequest {
     public Long categoryId;
+    public ProductType productType;
     public String name;
     public String sku;
     public String imageUrl;

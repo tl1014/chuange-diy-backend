@@ -1,6 +1,7 @@
 package com.chuange.diy.backend.model.dto;
 
 import com.chuange.diy.backend.model.db.ElementType;
+import com.chuange.diy.backend.model.db.ProductType;
 
 import java.math.BigDecimal;
 
@@ -9,6 +10,7 @@ public class ProductResponse {
     public Long categoryId;
     public String categoryName;
     public String categoryCode;
+    public ProductType productType;
     public String name;
     public String sku;
     public String imageUrl;

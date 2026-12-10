@@ -49,7 +49,12 @@ public enum AppError implements Error {
     ERROR1505("Payment gateway is not properly configured", 1505),
     ERROR1506("Failed to create payment checkout session", 1506),
     ERROR1507("Invalid payment webhook signature", 1507),
-    ERROR1508("Unsupported payment provider", 1508);
+    ERROR1508("Unsupported payment provider", 1508),
+
+    ERROR1601("Community post not found", 1601),
+    ERROR1602("Community comment not found", 1602),
+    ERROR1603("Post title or caption exceeds allowed length", 1603),
+    ERROR1604("Comment content cannot be empty or exceed 500 characters", 1604);
 
     private final String description;
     private final int code;

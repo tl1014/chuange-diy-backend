@@ -17,6 +17,10 @@ public class Product {
  @Column(nullable = false, length = 120)
  public String name;
 
+ @Enumerated(EnumType.STRING)
+ @Column(name = "product_type", length = 30)
+ public ProductType productType = ProductType.DIY_MATERIAL;
+
  @Column(unique = true, length = 60)
  public String sku;
 

@@ -8,4 +8,5 @@ public class OrderItemResponse {
     public Integer quantity;
     public BigDecimal unitPrice;
     public BigDecimal diameterMm;
+    public String imageUrl;
 }
