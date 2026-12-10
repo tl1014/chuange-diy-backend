@@ -34,7 +34,8 @@ public class UserAddressController {
                                        String recipientName,
                                        PhoneNumber phone,
                                        Address address,
-                                       Boolean isDefault) {}
+                                       Boolean isDefault,
+                                       Boolean alsoAddToOtherType) {}
 
     @GetMapping
     public List<UserAddress> list(@RequestParam(required = false) AddressType type,
@@ -60,7 +61,8 @@ public class UserAddressController {
                 req.recipientName(),
                 req.phone(),
                 req.address(),
-                Boolean.TRUE.equals(req.isDefault())
+                Boolean.TRUE.equals(req.isDefault()),
+                Boolean.TRUE.equals(req.alsoAddToOtherType())
         );
         LogHelper.logResponse(logger, Map.of("id", saved.id, "type", saved.type, "isDefault", saved.isDefault));
         return saved;

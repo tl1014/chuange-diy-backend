@@ -53,16 +53,43 @@ public class UserAddressService {
                               PhoneNumber phone,
                               Address address,
                               boolean setAsDefault) {
+        return create(userId, type, recipientName, phone, address, setAsDefault, false);
+    }
+
+    @Transactional
+    public UserAddress create(Long userId,
+                              AddressType type,
+                              String recipientName,
+                              PhoneNumber phone,
+                              Address address,
+                              boolean setAsDefault,
+                              boolean alsoAddToOtherType) {
         ShopUser user = shopUserRepository.findById(userId)
                 .orElseThrow(() -> new ServiceExceptionResponse(ERROR310, 401));
         validateFields(type, recipientName, phone, address);
 
+        UserAddress primary = saveNewAddress(user, type, recipientName, phone, address, setAsDefault);
+
+        if (alsoAddToOtherType) {
+            AddressType otherType = (type == AddressType.SHIPPING) ? AddressType.BILLING : AddressType.SHIPPING;
+            saveNewAddress(user, otherType, recipientName, phone, address, setAsDefault);
+        }
+
+        return primary;
+    }
+
+    private UserAddress saveNewAddress(ShopUser user,
+                                       AddressType type,
+                                       String recipientName,
+                                       PhoneNumber phone,
+                                       Address address,
+                                       boolean setAsDefault) {
         boolean shouldBeDefault = setAsDefault
-                || !userAddressRepository.existsByUser_IdAndTypeAndIsDefaultTrue(userId, type);
+                || !userAddressRepository.existsByUser_IdAndTypeAndIsDefaultTrue(user.id, type);
         if (shouldBeDefault) {
-            int cleared = userAddressRepository.clearDefaultByUserIdAndType(userId, type);
+            int cleared = userAddressRepository.clearDefaultByUserIdAndType(user.id, type);
             if (cleared > 0) {
-                logger.info("Cleared {} previous default {} address(es) for userId={}", cleared, type, userId);
+                logger.info("Cleared {} previous default {} address(es) for userId={}", cleared, type, user.id);
             }
         }
 
@@ -73,7 +100,7 @@ public class UserAddressService {
         entity.isDefault = shouldBeDefault;
 
         UserAddress saved = userAddressRepository.save(entity);
-        logger.info("Created {} address id={} (default={}) for userId={}", type, saved.id, saved.isDefault, userId);
+        logger.info("Created {} address id={} (default={}) for userId={}", type, saved.id, saved.isDefault, user.id);
         return saved;
     }
 

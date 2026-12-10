@@ -30,9 +30,10 @@ public class OrderController {
     }
 
     @PostMapping("/orders")
-    public OrderResponse create(@RequestBody OrderRequest request) {
+    public OrderResponse create(@RequestBody OrderRequest request, Authentication authentication) {
         LogHelper.logRequest(logger, request, "create order");
-        OrderResponse res = orderService.createOrder(request);
+        ShopUser user = (authentication != null && authentication.getPrincipal() instanceof ShopUser u) ? u : null;
+        OrderResponse res = orderService.createOrder(request, user);
         LogHelper.logResponse(logger, Map.of("orderId", res.id, "orderNo", res.orderNo, "totalPrice", res.totalPrice));
         return res;
     }
@@ -47,9 +48,10 @@ public class OrderController {
     }
 
     @GetMapping("/orders/{id}")
-    public OrderResponse detail(@PathVariable Long id) {
+    public OrderResponse detail(@PathVariable Long id, Authentication authentication) {
         LogHelper.logRequest(logger, "get order detail id=" + id);
-        OrderResponse res = orderService.getOrder(id);
+        ShopUser user = (authentication != null && authentication.getPrincipal() instanceof ShopUser u) ? u : null;
+        OrderResponse res = orderService.getOrder(id, user);
         LogHelper.logResponse(logger, res);
         return res;
     }
@@ -63,9 +65,10 @@ public class OrderController {
     }
 
     @PostMapping("/orders/{id}/pay")
-    public OrderResponse pay(@PathVariable Long id) {
+    public OrderResponse pay(@PathVariable Long id, Authentication authentication) {
         LogHelper.logRequest(logger, "pay order id=" + id);
-        OrderResponse res = orderService.payOrder(id);
+        ShopUser user = (authentication != null && authentication.getPrincipal() instanceof ShopUser u) ? u : null;
+        OrderResponse res = orderService.payOrder(id, user);
         LogHelper.logResponse(logger, Map.of("orderId", res.id, "status", res.status));
         return res;
     }

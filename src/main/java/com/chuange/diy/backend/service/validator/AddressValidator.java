@@ -34,12 +34,21 @@ public class AddressValidator {
         if (ComparisonUtils.isStringLongerThan(address.getCity(), 50)) {
             throw new ServiceExceptionResponse(ERROR1010, 400, "Invalid city");
         }
-        if (ComparisonUtils.isStringLongerThan(address.getPostalCode(), 20)) {
-            throw new ServiceExceptionResponse(ERROR1010, 400, "Invalid postalCode");
+        if (!isOptional && (address.getProvinceCode() == null || address.getProvinceCode().isBlank())) {
+            throw new ServiceExceptionResponse(ERROR1010, 400, "Province/State is required");
         }
         if (address.getProvinceCode() != null && !address.getProvinceCode().isBlank()
                 && !PROVINCE_PATTERN.matcher(address.getProvinceCode().trim()).matches()) {
             throw new ServiceExceptionResponse(ERROR1010, 400, "Invalid provinceCode");
+        }
+        if (!isOptional && (address.getPostalCode() == null || address.getPostalCode().isBlank())) {
+            throw new ServiceExceptionResponse(ERROR1010, 400, "Postal code is required");
+        }
+        if (ComparisonUtils.isStringLongerThan(address.getPostalCode(), 20)) {
+            throw new ServiceExceptionResponse(ERROR1010, 400, "Invalid postalCode");
+        }
+        if (!isOptional && (address.getCountryCode() == null || address.getCountryCode().isBlank())) {
+            throw new ServiceExceptionResponse(ERROR1010, 400, "Country/region code is required");
         }
         if (address.getCountryCode() != null && !address.getCountryCode().isBlank()
                 && !isISO2Country(address.getCountryCode().trim())) {

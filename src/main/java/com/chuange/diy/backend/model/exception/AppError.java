@@ -45,7 +45,11 @@ public enum AppError implements Error {
     ERROR1501("Order not found", 1501),
     ERROR1502("Order has already been paid", 1502),
     ERROR1503("Current order status does not allow payment", 1503),
-    ERROR1504("Paid order cannot be cancelled directly", 1504);
+    ERROR1504("Paid order cannot be cancelled directly", 1504),
+    ERROR1505("Payment gateway is not properly configured", 1505),
+    ERROR1506("Failed to create payment checkout session", 1506),
+    ERROR1507("Invalid payment webhook signature", 1507),
+    ERROR1508("Unsupported payment provider", 1508);
 
     private final String description;
     private final int code;

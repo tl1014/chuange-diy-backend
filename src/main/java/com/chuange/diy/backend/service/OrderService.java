@@ -15,7 +15,10 @@ import com.chuange.diy.backend.repository.ProductRepository;
 import com.chuange.diy.backend.repository.ShopOrderItemRepository;
 import com.chuange.diy.backend.repository.ShopOrderRepository;
 import com.chuange.diy.backend.repository.ShopUserRepository;
+import com.chuange.diy.backend.payment.PaymentProperties;
 import com.chuange.diy.backend.service.validator.OrderValidator;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,9 +40,12 @@ import static com.chuange.diy.backend.model.exception.AppError.ERROR1502;
 import static com.chuange.diy.backend.model.exception.AppError.ERROR1503;
 import static com.chuange.diy.backend.model.exception.AppError.ERROR1504;
 import static com.chuange.diy.backend.model.exception.AppError.ERROR310;
+import static com.chuange.diy.backend.model.exception.AppError.ERROR403;
 
 @Service
 public class OrderService {
+
+    private static final Logger logger = LoggerFactory.getLogger(OrderService.class);
 
     private final ShopOrderRepository orderRepository;
     private final ShopOrderItemRepository orderItemRepository;
@@ -47,33 +53,45 @@ public class OrderService {
     private final ProductRepository productRepository;
     private final DiyDesignRepository designRepository;
     private final DesignService designService;
+    private final PaymentProperties paymentProperties;
 
     public OrderService(ShopOrderRepository orderRepository,
                         ShopOrderItemRepository orderItemRepository,
                         ShopUserRepository userRepository,
                         ProductRepository productRepository,
                         DiyDesignRepository designRepository,
-                        DesignService designService) {
+                        DesignService designService,
+                        PaymentProperties paymentProperties) {
         this.orderRepository = orderRepository;
         this.orderItemRepository = orderItemRepository;
         this.userRepository = userRepository;
         this.productRepository = productRepository;
         this.designRepository = designRepository;
         this.designService = designService;
+        this.paymentProperties = paymentProperties;
     }
 
     @Transactional
-    public OrderResponse createOrder(OrderRequest request) {
+    public OrderResponse createOrder(OrderRequest request, ShopUser principal) {
         Map<Long, Integer> grouped = OrderValidator.validateAndGroupItems(request);
 
-        ShopUser user = resolveCustomer(request);
+        ShopUser user = resolveCustomer(request, principal);
 
         ShopOrder order = new ShopOrder();
         order.user = user;
-        order.address = request.address.trim();
+        order.recipientName = request.name.trim();
+        order.recipientPhone = (request.phoneDetail != null && !request.phoneDetail.isEmpty())
+                ? request.phoneDetail.normalized().getFormatted()
+                : request.phone.trim();
+        order.address = (request.shippingAddress != null)
+                ? request.shippingAddress.getFullAddress()
+                : request.address.trim();
         order.orderNo = generateUniqueOrderNo();
         order.totalPrice = BigDecimal.ZERO;
+        order.currency = paymentProperties.getCurrency();
         order.status = "PENDING";
+        order.paymentMethod = "HOSTED_CHECKOUT";
+        order.paymentProvider = paymentProperties.getProvider();
         if (request.designId != null) {
             order.design = designRepository.findById(request.designId).orElse(null);
         }
@@ -124,10 +142,23 @@ public class OrderService {
     }
 
     @Transactional(readOnly = true)
-    public OrderResponse getOrder(Long id) {
+    public OrderResponse getOrder(Long id, ShopUser principal) {
+        ShopOrder order = getAuthorizedOrderEntity(id, principal);
+        return toResponse(order);
+    }
+
+    @Transactional(readOnly = true)
+    public ShopOrder getAuthorizedOrderEntity(Long id, ShopUser principal) {
+        if (principal == null) {
+            throw new ServiceExceptionResponse(ERROR310, 401);
+        }
         ShopOrder order = orderRepository.findById(id)
                 .orElseThrow(() -> new ServiceExceptionResponse(ERROR1501, 404));
-        return toResponse(order);
+        boolean isAdmin = "ADMIN".equalsIgnoreCase(principal.role);
+        if (!isAdmin && (order.user == null || !order.user.id.equals(principal.id))) {
+            throw new ServiceExceptionResponse(ERROR403, 403);
+        }
+        return order;
     }
 
     @Transactional(readOnly = true)
@@ -156,17 +187,31 @@ public class OrderService {
     }
 
     @Transactional
-    public OrderResponse payOrder(Long id) {
-        ShopOrder order = orderRepository.findById(id)
-                .orElseThrow(() -> new ServiceExceptionResponse(ERROR1501, 404));
+    public OrderResponse payOrder(Long id, ShopUser principal) {
+        ShopOrder order = getAuthorizedOrderEntity(id, principal);
         if ("PAID".equals(order.status)) {
             throw new ServiceExceptionResponse(ERROR1502, 400);
         }
         if (!"PENDING".equals(order.status)) {
             throw new ServiceExceptionResponse(ERROR1503, 400);
         }
+        ShopOrder paid = markOrderPaid(order, "MOCK", "SIMULATED", "MOCK-" + order.orderNo);
+        return toResponse(paid);
+    }
 
-        List<ShopOrderItem> lines = orderItemRepository.findByOrder_Id(id);
+    @Transactional
+    public ShopOrder markOrderPaid(ShopOrder order,
+                                   String provider,
+                                   String paymentMethod,
+                                   String providerTransactionId) {
+        if ("PAID".equals(order.status)) {
+            return order;
+        }
+        if (!"PENDING".equals(order.status)) {
+            throw new ServiceExceptionResponse(ERROR1503, 400);
+        }
+
+        List<ShopOrderItem> lines = orderItemRepository.findByOrder_Id(order.id);
         for (ShopOrderItem line : lines) {
             Product product = productRepository.findById(line.productId)
                     .orElseThrow(() -> new ServiceExceptionResponse(ERROR1301, 400, line.productName));
@@ -179,10 +224,19 @@ public class OrderService {
         }
 
         order.status = "PAID";
-        order.paymentMethod = "SIMULATED";
+        if (provider != null && !provider.isBlank()) {
+            order.paymentProvider = provider;
+        }
+        if (paymentMethod != null && !paymentMethod.isBlank()) {
+            order.paymentMethod = paymentMethod;
+        }
+        if (providerTransactionId != null && !providerTransactionId.isBlank()) {
+            order.providerTransactionId = providerTransactionId;
+        }
         order.paidAt = LocalDateTime.now();
-        order = orderRepository.save(order);
-        return toResponse(order);
+        ShopOrder saved = orderRepository.save(order);
+        logger.info("Marked order id={}, orderNo={} as PAID via provider={}", saved.id, saved.orderNo, saved.paymentProvider);
+        return saved;
     }
 
     @Transactional
@@ -197,13 +251,14 @@ public class OrderService {
         return toResponse(order);
     }
 
-    private ShopUser resolveCustomer(OrderRequest request) {
+    private ShopUser resolveCustomer(OrderRequest request, ShopUser principal) {
+        if (principal != null) {
+            return userRepository.findById(principal.id)
+                    .orElseThrow(() -> new ServiceExceptionResponse(ERROR310, 401));
+        }
         if (request.userId != null) {
-            ShopUser existing = userRepository.findById(request.userId)
+            return userRepository.findById(request.userId)
                     .orElseThrow(() -> new ServiceExceptionResponse(ERROR1002, 404, "User not found"));
-            existing.name = request.name.trim();
-            existing.phone = new PhoneNumber("CN", "86", request.phone.trim()).normalized();
-            return userRepository.save(existing);
         }
         ShopUser customer = new ShopUser();
         customer.name = request.name.trim();
@@ -220,17 +275,25 @@ public class OrderService {
         return orderNo;
     }
 
-    private OrderResponse toResponse(ShopOrder order) {
+    public OrderResponse toResponse(ShopOrder order) {
         OrderResponse res = new OrderResponse();
         res.id = order.id;
         res.orderNo = order.orderNo;
         res.userId = order.user != null ? order.user.id : null;
-        res.name = order.user != null ? order.user.name : "";
-        res.phone = (order.user != null && order.user.phone != null) ? order.user.phone.getFormatted() : "";
+        res.name = (order.recipientName != null && !order.recipientName.isBlank())
+                ? order.recipientName
+                : (order.user != null ? order.user.name : "");
+        res.phone = (order.recipientPhone != null && !order.recipientPhone.isBlank())
+                ? order.recipientPhone
+                : ((order.user != null && order.user.phone != null) ? order.user.phone.getFormatted() : "");
         res.address = order.address;
         res.totalPrice = order.totalPrice;
+        res.currency = order.currency;
         res.status = order.status;
         res.paymentMethod = order.paymentMethod;
+        res.paymentProvider = order.paymentProvider;
+        res.providerTransactionId = order.providerTransactionId;
+        res.checkoutUrl = order.checkoutUrl;
         res.paidAt = order.paidAt;
         res.createdAt = order.createdAt;
         res.designImageUrl = order.design == null ? null : order.design.imageUrl;

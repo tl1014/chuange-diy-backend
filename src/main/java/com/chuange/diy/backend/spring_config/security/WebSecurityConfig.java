@@ -38,16 +38,16 @@ public class WebSecurityConfig {
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                        // 登录、注册、公开商品/分类查询、分享设计稿、上传静态资源放行
-                        .requestMatchers("/api/auth/login", "/api/auth/register", "/public/**", "/uploads/**").permitAll()
+                        // 登录、注册、公开商品/分类查询、分享设计稿、支付异步回调、上传静态资源放行
+                        .requestMatchers("/api/auth/login", "/api/auth/register", "/api/payments/webhook/**", "/public/**", "/uploads/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/products/**", "/api/categories", "/api/designs/share/**").permitAll()
                         // 后台管理接口只允许 ADMIN
                         .requestMatchers("/api/admin/**", "/api/categories/admin").hasAnyAuthority(adminRoles)
                         .requestMatchers(HttpMethod.POST, "/api/products/**", "/api/categories/**", "/api/media/**").hasAnyAuthority(adminRoles)
                         .requestMatchers(HttpMethod.PUT, "/api/products/**", "/api/categories/**").hasAnyAuthority(adminRoles)
                         .requestMatchers(HttpMethod.DELETE, "/api/products/**", "/api/categories/**").hasAnyAuthority(adminRoles)
-                        // 设计稿、订单、地址簿、当前用户等接口需登录（USER 或 ADMIN）
-                        .requestMatchers("/api/auth/me", "/api/auth/me/**", "/api/addresses/**", "/api/designs/**", "/api/orders/**").hasAnyAuthority(userOrAdmin)
+                        // 设计稿、订单、支付、地址簿、当前用户等接口需登录（USER 或 ADMIN）
+                        .requestMatchers("/api/auth/me", "/api/auth/me/**", "/api/addresses/**", "/api/designs/**", "/api/orders/**", "/api/payments/**").hasAnyAuthority(userOrAdmin)
                         .anyRequest().authenticated()
                 )
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
