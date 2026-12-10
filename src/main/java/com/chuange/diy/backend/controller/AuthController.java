@@ -28,6 +28,10 @@ public class AuthController {
 
     public record LoginRequest(String account, String password) {}
 
+    public record UpdateProfileRequest(String name, PhoneNumber phone) {}
+
+    public record ChangePasswordRequest(String currentPassword, String newPassword) {}
+
     @PostMapping("/register")
     public Map<String, Object> register(@RequestBody RegisterRequest req) {
         Map<String, Object> maskedReq = new LinkedHashMap<>();
@@ -65,5 +69,39 @@ public class AuthController {
         Map<String, Object> res = authService.getProfile(user);
         LogHelper.logResponse(logger);
         return res;
+    }
+
+    @PutMapping("/me")
+    public Map<String, Object> updateMe(@RequestBody UpdateProfileRequest req, Authentication authentication) {
+        Map<String, Object> logBody = new LinkedHashMap<>();
+        logBody.put("name", req != null ? req.name() : null);
+        logBody.put("phone", req != null ? req.phone() : null);
+        LogHelper.logRequest(logger, logBody, "update current user profile");
+
+        ShopUser user = (authentication != null && authentication.getPrincipal() instanceof ShopUser u) ? u : null;
+        Map<String, Object> res = authService.updateProfile(
+                user,
+                req != null ? req.name() : null,
+                req != null ? req.phone() : null
+        );
+        LogHelper.logResponse(logger, Map.of("userId", res.get("userId")));
+        return res;
+    }
+
+    @PutMapping("/me/password")
+    public Map<String, Object> changePassword(@RequestBody ChangePasswordRequest req, Authentication authentication) {
+        Map<String, Object> maskedReq = new LinkedHashMap<>();
+        maskedReq.put("currentPassword", (req != null && req.currentPassword() != null) ? "masked" : null);
+        maskedReq.put("newPassword", (req != null && req.newPassword() != null) ? "masked" : null);
+        LogHelper.logRequest(logger, maskedReq, "change current user password");
+
+        ShopUser user = (authentication != null && authentication.getPrincipal() instanceof ShopUser u) ? u : null;
+        authService.changePassword(
+                user,
+                req != null ? req.currentPassword() : null,
+                req != null ? req.newPassword() : null
+        );
+        LogHelper.logResponse(logger, Map.of("updated", true));
+        return Map.of("updated", true);
     }
 }

@@ -46,8 +46,8 @@ public class WebSecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/products/**", "/api/categories/**", "/api/media/**").hasAnyAuthority(adminRoles)
                         .requestMatchers(HttpMethod.PUT, "/api/products/**", "/api/categories/**").hasAnyAuthority(adminRoles)
                         .requestMatchers(HttpMethod.DELETE, "/api/products/**", "/api/categories/**").hasAnyAuthority(adminRoles)
-                        // 设计稿、订单、当前用户等接口需登录（USER 或 ADMIN）
-                        .requestMatchers("/api/auth/me", "/api/designs/**", "/api/orders/**").hasAnyAuthority(userOrAdmin)
+                        // 设计稿、订单、地址簿、当前用户等接口需登录（USER 或 ADMIN）
+                        .requestMatchers("/api/auth/me", "/api/auth/me/**", "/api/addresses/**", "/api/designs/**", "/api/orders/**").hasAnyAuthority(userOrAdmin)
                         .anyRequest().authenticated()
                 )
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);

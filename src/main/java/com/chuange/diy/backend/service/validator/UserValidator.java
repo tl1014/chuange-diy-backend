@@ -52,6 +52,25 @@ public class UserValidator {
         }
     }
 
+    public static void validateProfileUpdate(String name, PhoneNumber phone) {
+        if (!isValidName(name, true)) {
+            throw new ServiceExceptionResponse(ERROR1009, 400, "Name must be at most 80 characters");
+        }
+        if (!PhoneValidator.isValidPhone(phone, true)) {
+            throw new ServiceExceptionResponse(ERROR1006, 400);
+        }
+    }
+
+    public static void validatePasswordChange(String currentPassword, String newPassword) {
+        if (currentPassword == null || currentPassword.isBlank()
+                || ComparisonUtils.isStringLongerThan(currentPassword, 128)) {
+            throw new ServiceExceptionResponse(ERROR101, 400, "Current password is required");
+        }
+        if (!isValidPassword(newPassword, false)) {
+            throw new ServiceExceptionResponse(ERROR1007, 400);
+        }
+    }
+
     public static boolean isValidUsername(String username) {
         if (username == null || username.isBlank()) {
             return false;

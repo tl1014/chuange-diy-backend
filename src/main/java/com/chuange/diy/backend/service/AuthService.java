@@ -120,6 +120,45 @@ public class AuthService {
         return profile;
     }
 
+    @Transactional
+    public Map<String, Object> updateProfile(ShopUser principal, String name, PhoneNumber phone) {
+        if (principal == null) {
+            throw new ServiceExceptionResponse(ERROR310, 401);
+        }
+        UserValidator.validateProfileUpdate(name, phone);
+
+        ShopUser user = shopUserRepository.findById(principal.id)
+                .orElseThrow(() -> new ServiceExceptionResponse(ERROR310, 401));
+
+        user.name = (name == null || name.isBlank()) ? user.username : name.trim();
+        PhoneNumber normalizedPhone = phone != null ? phone.normalized() : null;
+        user.phone = (normalizedPhone == null || normalizedPhone.isEmpty()) ? null : normalizedPhone;
+
+        ShopUser saved = shopUserRepository.save(user);
+        logger.info("Updated profile for userId={}", saved.id);
+        return getProfile(saved);
+    }
+
+    @Transactional
+    public void changePassword(ShopUser principal, String currentPassword, String newPassword) {
+        if (principal == null) {
+            throw new ServiceExceptionResponse(ERROR310, 401);
+        }
+        UserValidator.validatePasswordChange(currentPassword, newPassword);
+
+        ShopUser user = shopUserRepository.findById(principal.id)
+                .orElseThrow(() -> new ServiceExceptionResponse(ERROR310, 401));
+
+        if (user.passwordHash == null || !passwordEncoder.matches(currentPassword, user.passwordHash)) {
+            logger.warn("Password change rejected: incorrect current password for userId={}", user.id);
+            throw new ServiceExceptionResponse(ERROR103, 400, "Current password is incorrect");
+        }
+
+        user.passwordHash = passwordEncoder.encode(newPassword);
+        shopUserRepository.save(user);
+        logger.info("Password changed for userId={}", user.id);
+    }
+
     private Map<String, Object> buildAuthPayload(ShopUser user) {
         String token = jwtTool.generateToken(user);
         return Map.of(
