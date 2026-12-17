@@ -27,6 +27,12 @@ public class Product {
  @Column(unique = true, length = 60)
  public String sku;
 
+ @Column(name = "group_code", length = 80)
+ public String groupCode;
+
+ @Column(name = "academy_code", length = 40)
+ public String academyCode;
+
  @Column(name = "image_url", length = 300)
  public String imageUrl;
 

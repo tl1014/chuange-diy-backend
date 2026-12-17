@@ -38,11 +38,15 @@ public class ProductController {
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) List<String> elementTypes,
             @RequestParam(required = false) ProductType productType,
+            @RequestParam(required = false) String academyCode,
+            @RequestParam(required = false, defaultValue = "false") Boolean grouped,
             @RequestParam(required = false, defaultValue = "0") Integer page,
             @RequestParam(required = false, defaultValue = "12") Integer size) {
         LogHelper.logRequest(logger, "list products (categoryId=" + categoryId + ", keyword=" + keyword
-                + ", elementTypes=" + elementTypes + ", productType=" + productType + ", page=" + page + ", size=" + size + ")");
-        ProductPageResponse res = productService.searchEnabledPaged(categoryId, keyword, elementTypes, productType, page, size);
+                + ", elementTypes=" + elementTypes + ", productType=" + productType
+                + ", academyCode=" + academyCode + ", grouped=" + grouped + ", page=" + page + ", size=" + size + ")");
+        ProductPageResponse res = productService.searchEnabledPaged(
+                categoryId, keyword, elementTypes, productType, academyCode, Boolean.TRUE.equals(grouped), page, size);
         LogHelper.logResponse(logger, Map.of("page", res.page, "size", res.size, "totalElements", res.totalElements));
         return res;
     }

@@ -19,10 +19,14 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 import static com.chuange.diy.backend.model.exception.AppError.ERROR1201;
@@ -51,6 +55,8 @@ public class ProductService {
                                                   String keyword,
                                                   List<String> elementTypes,
                                                   ProductType productType,
+                                                  String academyCode,
+                                                  boolean grouped,
                                                   Integer page,
                                                   Integer size) {
         int safePage = (page == null || page < 0) ? 0 : page;
@@ -90,6 +96,7 @@ public class ProductService {
         }
 
         String q = keyword == null ? "" : keyword.trim();
+        String normalizedAcademy = academyCode == null ? "" : academyCode.trim().toLowerCase(Locale.ROOT);
         final List<Long> finalCategoryIds = categoryIds;
         final Set<ElementType> finalElements = parsedElements;
 
@@ -103,6 +110,9 @@ public class ProductService {
                 ));
             } else if (productType == ProductType.FINISHED_PRODUCT) {
                 predicates.add(cb.equal(root.get("productType"), ProductType.FINISHED_PRODUCT));
+            }
+            if (!normalizedAcademy.isEmpty()) {
+                predicates.add(cb.equal(cb.lower(root.get("academyCode")), normalizedAcademy));
             }
             if (finalCategoryIds != null) {
                 predicates.add(root.get("category").get("id").in(finalCategoryIds));
@@ -119,6 +129,54 @@ public class ProductService {
             }
             return cb.and(predicates.toArray(new Predicate[0]));
         };
+
+        if (grouped) {
+            List<Product> allMatched = productRepository.findAll(spec, Sort.by(Sort.Direction.ASC, "id"));
+            Map<String, List<Product>> groups = new LinkedHashMap<>();
+            for (Product p : allMatched) {
+                String key = (p.groupCode != null && !p.groupCode.isBlank())
+                        ? p.groupCode.trim()
+                        : ("ID_" + p.id);
+                groups.computeIfAbsent(key, k -> new ArrayList<>()).add(p);
+            }
+
+            List<ProductResponse> groupedAll = new ArrayList<>(groups.size());
+            Comparator<Product> sizeOrder = Comparator
+                    .comparing((Product p) -> p.diameterMm == null ? BigDecimal.ZERO : p.diameterMm)
+                    .thenComparing(p -> p.widthMm == null ? BigDecimal.ZERO : p.widthMm)
+                    .thenComparing(p -> p.id == null ? 0L : p.id);
+
+            for (List<Product> members : groups.values()) {
+                members.sort(sizeOrder);
+                Product primary = members.get(0);
+                for (Product m : members) {
+                    if (m.stock != null && m.stock > 0) {
+                        primary = m;
+                        break;
+                    }
+                }
+                ProductResponse rep = toResponse(primary);
+                List<ProductResponse> variants = new ArrayList<>(members.size());
+                for (Product m : members) {
+                    variants.add(toResponse(m));
+                }
+                rep.variants = variants;
+                groupedAll.add(rep);
+            }
+
+            int total = groupedAll.size();
+            int totalPages = total == 0 ? 0 : (int) Math.ceil((double) total / safeSize);
+            int from = Math.min(safePage * safeSize, total);
+            int to = Math.min(from + safeSize, total);
+
+            ProductPageResponse pageResponse = new ProductPageResponse();
+            pageResponse.content = new ArrayList<>(groupedAll.subList(from, to));
+            pageResponse.page = safePage;
+            pageResponse.size = safeSize;
+            pageResponse.totalElements = (long) total;
+            pageResponse.totalPages = totalPages;
+            return pageResponse;
+        }
 
         PageRequest pageable = PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.ASC, "id"));
         Page<Product> pageResult = productRepository.findAll(spec, pageable);
@@ -190,6 +248,8 @@ public class ProductService {
         product.name = form.name.trim();
         product.nameEn = form.nameEn == null || form.nameEn.isBlank() ? null : form.nameEn.trim();
         product.sku = form.sku == null ? null : form.sku.trim();
+        product.groupCode = form.groupCode == null || form.groupCode.isBlank() ? null : form.groupCode.trim();
+        product.academyCode = form.academyCode == null || form.academyCode.isBlank() ? null : form.academyCode.trim().toLowerCase(Locale.ROOT);
         product.imageUrl = form.imageUrl;
         product.price = form.price;
         product.weight = form.weight;
@@ -226,6 +286,8 @@ public class ProductService {
         res.name = p.name;
         res.nameEn = p.nameEn;
         res.sku = p.sku;
+        res.groupCode = p.groupCode;
+        res.academyCode = p.academyCode;
         res.imageUrl = p.imageUrl;
         res.diameterMm = p.diameterMm;
         res.diyType = p.diyType;

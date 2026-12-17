@@ -4,6 +4,7 @@ import com.chuange.diy.backend.model.db.ElementType;
 import com.chuange.diy.backend.model.db.ProductType;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 public class ProductResponse {
     public Long id;
@@ -15,6 +16,8 @@ public class ProductResponse {
     public String name;
     public String nameEn;
     public String sku;
+    public String groupCode;
+    public String academyCode;
     public String imageUrl;
     public BigDecimal diameterMm;
     public String diyType;
@@ -26,4 +29,5 @@ public class ProductResponse {
     public String description;
     public Integer stock;
     public Boolean enabled;
+    public List<ProductResponse> variants;
 }

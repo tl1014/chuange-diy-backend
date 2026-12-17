@@ -11,6 +11,8 @@ public class ProductRequest {
     public String name;
     public String nameEn;
     public String sku;
+    public String groupCode;
+    public String academyCode;
     public String imageUrl;
     public BigDecimal diameterMm;
     public BigDecimal price;
