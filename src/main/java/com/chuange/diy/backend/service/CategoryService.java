@@ -141,6 +141,7 @@ public class CategoryService {
 
     private void applyForm(Category category, CategoryForm form) {
         category.name = form.name().trim();
+        category.nameEn = form.nameEn() == null || form.nameEn().isBlank() ? null : form.nameEn().trim();
         category.code = form.code().trim();
         category.sortNo = form.sortNo() == null ? 0 : form.sortNo();
         category.enabled = form.enabled() == null ? Boolean.TRUE : form.enabled();
@@ -154,6 +155,7 @@ public class CategoryService {
         return new CategoryView(
                 category.id,
                 category.name,
+                category.nameEn,
                 category.code,
                 category.sortNo == null ? 0 : category.sortNo,
                 category.enabled == null || category.enabled,

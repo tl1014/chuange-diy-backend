@@ -59,8 +59,8 @@ public class CategoryController {
         LogHelper.logResponse(logger);
     }
 
-    public record CategoryForm(String name, String code, Integer sortNo, Boolean enabled, Long parentId) {}
+    public record CategoryForm(String name, String nameEn, String code, Integer sortNo, Boolean enabled, Long parentId) {}
 
-    public record CategoryView(Long id, String name, String code, Integer sortNo,
+    public record CategoryView(Long id, String name, String nameEn, String code, Integer sortNo,
                                Boolean enabled, Long parentId) {}
 }

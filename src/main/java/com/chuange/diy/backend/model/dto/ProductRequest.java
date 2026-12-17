@@ -9,6 +9,7 @@ public class ProductRequest {
     public Long categoryId;
     public ProductType productType;
     public String name;
+    public String nameEn;
     public String sku;
     public String imageUrl;
     public BigDecimal diameterMm;

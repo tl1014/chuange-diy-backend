@@ -9,9 +9,11 @@ public class ProductResponse {
     public Long id;
     public Long categoryId;
     public String categoryName;
+    public String categoryNameEn;
     public String categoryCode;
     public ProductType productType;
     public String name;
+    public String nameEn;
     public String sku;
     public String imageUrl;
     public BigDecimal diameterMm;

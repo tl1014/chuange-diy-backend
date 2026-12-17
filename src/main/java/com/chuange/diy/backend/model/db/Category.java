@@ -12,6 +12,9 @@ public class Category {
     @Column(nullable = false, length = 60)
     public String name;
 
+    @Column(name = "name_en", length = 120)
+    public String nameEn;
+
     @Column(nullable = false, unique = true, length = 60)
     public String code;
 

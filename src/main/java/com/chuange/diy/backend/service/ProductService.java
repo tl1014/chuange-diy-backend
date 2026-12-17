@@ -108,7 +108,11 @@ public class ProductService {
                 predicates.add(root.get("category").get("id").in(finalCategoryIds));
             }
             if (!q.isEmpty()) {
-                predicates.add(cb.like(cb.lower(root.get("name")), "%" + q.toLowerCase(Locale.ROOT) + "%"));
+                String pattern = "%" + q.toLowerCase(Locale.ROOT) + "%";
+                predicates.add(cb.or(
+                        cb.like(cb.lower(root.get("name")), pattern),
+                        cb.like(cb.lower(root.get("nameEn")), pattern)
+                ));
             }
             if (!finalElements.isEmpty()) {
                 predicates.add(root.get("elementType").in(finalElements));
@@ -184,6 +188,7 @@ public class ProductService {
         product.category = category;
         product.productType = type;
         product.name = form.name.trim();
+        product.nameEn = form.nameEn == null || form.nameEn.isBlank() ? null : form.nameEn.trim();
         product.sku = form.sku == null ? null : form.sku.trim();
         product.imageUrl = form.imageUrl;
         product.price = form.price;
@@ -214,10 +219,12 @@ public class ProductService {
         if (p.category != null) {
             res.categoryId = p.category.id;
             res.categoryName = p.category.name;
+            res.categoryNameEn = p.category.nameEn;
             res.categoryCode = p.category.code;
         }
         res.productType = p.productType == null ? ProductType.DIY_MATERIAL : p.productType;
         res.name = p.name;
+        res.nameEn = p.nameEn;
         res.sku = p.sku;
         res.imageUrl = p.imageUrl;
         res.diameterMm = p.diameterMm;
