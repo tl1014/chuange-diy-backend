@@ -12,25 +12,22 @@ public class MockPaymentGateway implements PaymentGateway {
 
     public static final String CODE = "MOCK";
 
-    private final PaymentProperties properties;
-
-    public MockPaymentGateway(PaymentProperties properties) {
-        this.properties = properties;
-    }
-
     @Override
     public String providerCode() {
         return CODE;
     }
 
     @Override
-    public CheckoutSessionResult createCheckoutSession(ShopOrder order, List<ShopOrderItem> items) {
-        String frontendBase = properties.getFrontendBaseUrl().replaceAll("/+$", "");
-        String txId = "MOCK-" + order.orderNo;
-        String checkoutUrl = frontendBase + "/payment/result?orderId=" + order.id
-                + "&orderNo=" + order.orderNo
-                + "&provider=MOCK&mockCheckout=1";
-        return new CheckoutSessionResult(CODE, txId, checkoutUrl, "PENDING");
+    public IframeTokenResult createIframeToken(ShopOrder order) {
+        return new IframeTokenResult(CODE, "sandbox", "", "MOCK-IFRAME-TOKEN-" + order.orderNo);
+    }
+
+    @Override
+    public IframePaymentResult submitIframePayment(ShopOrder order,
+                                                   List<ShopOrderItem> items,
+                                                   String cardToken,
+                                                   String paymentMethod) {
+        return new IframePaymentResult(true, false, null, "MOCK-" + order.orderNo, "PAID");
     }
 
     @Override

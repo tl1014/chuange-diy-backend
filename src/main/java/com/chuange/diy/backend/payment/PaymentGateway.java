@@ -10,17 +10,30 @@ public interface PaymentGateway {
 
     String providerCode();
 
-    CheckoutSessionResult createCheckoutSession(ShopOrder order, List<ShopOrderItem> items);
+    IframeTokenResult createIframeToken(ShopOrder order);
+
+    IframePaymentResult submitIframePayment(ShopOrder order,
+                                            List<ShopOrderItem> items,
+                                            String cardToken,
+                                            String paymentMethod);
 
     PaymentQueryResult queryPayment(ShopOrder order);
 
     WebhookVerificationResult parseAndVerifyWebhook(String rawBody, Map<String, String> headers);
 
-    record CheckoutSessionResult(
+    record IframeTokenResult(
             String provider,
+            String env,
+            String sdkUrl,
+            String iframeToken
+    ) {}
+
+    record IframePaymentResult(
+            boolean paid,
+            boolean requires3ds,
+            String redirectUrl,
             String providerTransactionId,
-            String checkoutUrl,
-            String status
+            String rawStatus
     ) {}
 
     record PaymentQueryResult(

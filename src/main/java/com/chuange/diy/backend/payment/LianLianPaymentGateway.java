@@ -23,8 +23,8 @@ import static com.chuange.diy.backend.model.exception.AppError.ERROR1505;
 import static com.chuange.diy.backend.model.exception.AppError.ERROR1506;
 
 /**
- * LianLian Global Hosted Checkout (v3) gateway implementation.
- * Uses RSA signature (Signature-Type: RSA) and returns the hosted payment_url.
+ * LianLian Global Embedded iFrame (v3) gateway implementation.
+ * Uses RSA signature (Signature-Type: RSA) for iframe token generation, payment submission, query, and webhook verification.
  */
 @Component
 public class LianLianPaymentGateway implements PaymentGateway {
@@ -51,14 +51,75 @@ public class LianLianPaymentGateway implements PaymentGateway {
     }
 
     @Override
-    public CheckoutSessionResult createCheckoutSession(ShopOrder order, List<ShopOrderItem> items) {
+    public IframeTokenResult createIframeToken(ShopOrder order) {
         PaymentProperties.LianLian cfg = requireConfigured();
+        try {
+            Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put("merchant_id", cfg.getMerchantId());
+            if (cfg.getSubMerchantId() != null && !cfg.getSubMerchantId().isBlank()) {
+                payload.put("sub_merchant_id", cfg.getSubMerchantId());
+            }
+            payload.put("merchant_transaction_id", order.orderNo);
+
+            String requestBody = objectMapper.writeValueAsString(payload);
+            String signature = LianLianRsaTool.sign(requestBody, cfg.getMerchantPrivateKey());
+            String endpoint = cfg.getBaseUrl().replaceAll("/+$", "")
+                    + "/v3/merchants/" + cfg.getMerchantId() + "/tokens";
+
+            String rawResponse = restClient.post()
+                    .uri(endpoint)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .header("Signature-Type", "RSA")
+                    .header("Signature", signature)
+                    .body(requestBody)
+                    .retrieve()
+                    .body(String.class);
+
+            Map<String, Object> resMap = objectMapper.readValue(rawResponse, new TypeReference<>() {});
+            String returnCode = String.valueOf(resMap.getOrDefault("return_code", ""));
+            if (!"SUCCESS".equalsIgnoreCase(returnCode)) {
+                String returnMsg = String.valueOf(resMap.getOrDefault("return_message", "Failed to get LianLian iframe token"));
+                logger.warn("LianLian iframe token failed for orderNo={}: {} - {}", order.orderNo, returnCode, returnMsg);
+                throw new ServiceExceptionResponse(ERROR1506, 502, returnMsg);
+            }
+
+            Map<String, Object> orderData = extractNestedMap(resMap.get("order"));
+            String token = firstNonBlank(
+                    asString(resMap.get("token")),
+                    asString(resMap.get("iframe_token")),
+                    asString(orderData.get("token"))
+            );
+            if (token == null || token.isBlank()) {
+                throw new ServiceExceptionResponse(ERROR1506, 502, "LianLian token response did not contain token");
+            }
+
+            return new IframeTokenResult(CODE, cfg.getEnv(), cfg.getSdkUrl(), token);
+        } catch (ServiceExceptionResponse e) {
+            throw e;
+        } catch (Exception e) {
+            logger.error("Failed to obtain LianLian iframe token for orderNo={}", order.orderNo, e);
+            throw new ServiceExceptionResponse(ERROR1506, 502, "Failed to communicate with LianLian Pay");
+        }
+    }
+
+    @Override
+    public IframePaymentResult submitIframePayment(ShopOrder order,
+                                                   List<ShopOrderItem> items,
+                                                   String cardToken,
+                                                   String paymentMethod) {
+        PaymentProperties.LianLian cfg = requireConfigured();
+        if (cardToken == null || cardToken.isBlank()) {
+            throw new ServiceExceptionResponse(ERROR1506, 400, "Card token is required");
+        }
 
         String frontendBase = properties.getFrontendBaseUrl().replaceAll("/+$", "");
         String backendBase = properties.getBackendBaseUrl().replaceAll("/+$", "");
         String currency = (order.currency == null || order.currency.isBlank())
                 ? properties.getCurrency()
                 : order.currency;
+        String resolvedMethod = (paymentMethod == null || paymentMethod.isBlank())
+                ? "inter_credit_card"
+                : paymentMethod.trim();
 
         List<Map<String, Object>> products = new ArrayList<>();
         for (ShopOrderItem item : items) {
@@ -73,8 +134,11 @@ public class LianLianPaymentGateway implements PaymentGateway {
         Map<String, Object> orderBlock = new LinkedHashMap<>();
         orderBlock.put("order_amount", order.totalPrice.setScale(2, RoundingMode.HALF_UP).toPlainString());
         orderBlock.put("order_currency_code", currency);
-        orderBlock.put("order_description", "Motif Bespoke Bracelet Order " + order.orderNo);
+        orderBlock.put("order_description", "MOTIF Order " + order.orderNo);
         orderBlock.put("products", products);
+
+        Map<String, Object> paymentDataBlock = new LinkedHashMap<>();
+        paymentDataBlock.put("card_token", cardToken.trim());
 
         Map<String, Object> customerBlock = new LinkedHashMap<>();
         customerBlock.put("customer_type", "I");
@@ -91,7 +155,8 @@ public class LianLianPaymentGateway implements PaymentGateway {
             payload.put("sub_merchant_id", cfg.getSubMerchantId());
         }
         payload.put("merchant_transaction_id", order.orderNo);
-        payload.put("payment_method", "hosted_checkout");
+        payload.put("payment_method", resolvedMethod);
+        payload.put("payment_data", paymentDataBlock);
         payload.put("redirect_url", frontendBase + "/payment/result?orderId=" + order.id + "&orderNo=" + order.orderNo);
         payload.put("notification_url", backendBase + "/api/payments/webhook/lianlian");
         payload.put("transaction_time", LL_TIME_FMT.format(java.time.Instant.now()));
@@ -116,35 +181,38 @@ public class LianLianPaymentGateway implements PaymentGateway {
             Map<String, Object> resMap = objectMapper.readValue(rawResponse, new TypeReference<>() {});
             String returnCode = String.valueOf(resMap.getOrDefault("return_code", ""));
             if (!"SUCCESS".equalsIgnoreCase(returnCode)) {
-                String returnMsg = String.valueOf(resMap.getOrDefault("return_message", "Unknown LianLian error"));
-                logger.warn("LianLian checkout creation failed for orderNo={}: {} - {}", order.orderNo, returnCode, returnMsg);
+                String returnMsg = String.valueOf(resMap.getOrDefault("return_message", "LianLian payment failed"));
+                logger.warn("LianLian iframe payment failed for orderNo={}: {} - {}", order.orderNo, returnCode, returnMsg);
                 throw new ServiceExceptionResponse(ERROR1506, 502, returnMsg);
             }
 
             Map<String, Object> orderData = extractNestedMap(resMap.get("order"));
             Map<String, Object> paymentData = extractNestedMap(orderData.get("payment_data"));
 
-            String paymentUrl = firstNonBlank(
+            String paymentStatus = firstNonBlank(
+                    asString(paymentData.get("payment_status")),
+                    asString(orderData.get("payment_status")),
+                    asString(resMap.get("payment_status")),
+                    "PENDING"
+            );
+            String redirectUrl = firstNonBlank(
                     asString(resMap.get("payment_url")),
                     asString(orderData.get("payment_url")),
-                    asString(paymentData.get("payment_url"))
+                    asString(paymentData.get("payment_url")),
+                    asString(paymentData.get("acs_url"))
             );
             String llTxId = firstNonBlank(
                     asString(resMap.get("ll_transaction_id")),
                     asString(orderData.get("ll_transaction_id")),
                     order.orderNo
             );
-
-            if (paymentUrl == null || paymentUrl.isBlank()) {
-                logger.error("LianLian response missing payment_url for orderNo={}", order.orderNo);
-                throw new ServiceExceptionResponse(ERROR1506, 502, "LianLian response did not contain payment_url");
-            }
-
-            return new CheckoutSessionResult(CODE, llTxId, paymentUrl, "PENDING");
+            boolean paid = isPaidStatus(paymentStatus);
+            boolean requires3ds = !paid && redirectUrl != null && !redirectUrl.isBlank();
+            return new IframePaymentResult(paid, requires3ds, redirectUrl, llTxId, paymentStatus);
         } catch (ServiceExceptionResponse e) {
             throw e;
         } catch (Exception e) {
-            logger.error("Failed to call LianLian Hosted Checkout for orderNo={}", order.orderNo, e);
+            logger.error("Failed to submit LianLian iframe payment for orderNo={}", order.orderNo, e);
             throw new ServiceExceptionResponse(ERROR1506, 502, "Failed to communicate with LianLian Pay");
         }
     }

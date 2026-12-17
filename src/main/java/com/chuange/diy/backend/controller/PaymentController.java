@@ -22,12 +22,30 @@ public class PaymentController {
         this.paymentService = paymentService;
     }
 
-    @PostMapping("/checkout/{orderId}")
-    public Map<String, Object> createCheckout(@PathVariable Long orderId, Authentication authentication) {
-        LogHelper.logRequest(logger, Map.of("orderId", orderId), "create hosted checkout session");
+    public record IframeSubmitRequest(String cardToken, String paymentMethod) {}
+
+    @PostMapping("/iframe/{orderId}/token")
+    public Map<String, Object> createIframeToken(@PathVariable Long orderId, Authentication authentication) {
+        LogHelper.logRequest(logger, Map.of("orderId", orderId), "create embedded iframe token");
         ShopUser user = (authentication != null && authentication.getPrincipal() instanceof ShopUser u) ? u : null;
-        Map<String, Object> res = paymentService.createCheckoutSession(orderId, user);
+        Map<String, Object> res = paymentService.createIframeToken(orderId, user);
         LogHelper.logResponse(logger, Map.of("orderId", orderId, "provider", res.get("provider")));
+        return res;
+    }
+
+    @PostMapping("/iframe/{orderId}/submit")
+    public Map<String, Object> submitIframePayment(@PathVariable Long orderId,
+                                                   @RequestBody IframeSubmitRequest req,
+                                                   Authentication authentication) {
+        LogHelper.logRequest(logger, Map.of("orderId", orderId, "paymentMethod", req != null ? req.paymentMethod() : null), "submit embedded iframe payment");
+        ShopUser user = (authentication != null && authentication.getPrincipal() instanceof ShopUser u) ? u : null;
+        Map<String, Object> res = paymentService.submitIframePayment(
+                orderId,
+                req != null ? req.cardToken() : null,
+                req != null ? req.paymentMethod() : null,
+                user
+        );
+        LogHelper.logResponse(logger, Map.of("orderId", orderId, "status", res.get("status"), "requires3ds", res.get("requires3ds")));
         return res;
     }
 
@@ -36,15 +54,6 @@ public class PaymentController {
         LogHelper.logRequest(logger, Map.of("orderId", orderId), "sync order payment status");
         ShopUser user = (authentication != null && authentication.getPrincipal() instanceof ShopUser u) ? u : null;
         OrderResponse res = paymentService.syncPaymentStatus(orderId, user);
-        LogHelper.logResponse(logger, Map.of("orderId", res.id, "status", res.status));
-        return res;
-    }
-
-    @PostMapping("/mock/{orderId}/complete")
-    public OrderResponse completeMock(@PathVariable Long orderId, Authentication authentication) {
-        LogHelper.logRequest(logger, Map.of("orderId", orderId), "complete mock hosted checkout");
-        ShopUser user = (authentication != null && authentication.getPrincipal() instanceof ShopUser u) ? u : null;
-        OrderResponse res = paymentService.completeMockCheckout(orderId, user);
         LogHelper.logResponse(logger, Map.of("orderId", res.id, "status", res.status));
         return res;
     }

@@ -90,7 +90,7 @@ public class OrderService {
         order.totalPrice = BigDecimal.ZERO;
         order.currency = paymentProperties.getCurrency();
         order.status = "PENDING";
-        order.paymentMethod = "HOSTED_CHECKOUT";
+        order.paymentMethod = "EMBEDDED_IFRAME";
         order.paymentProvider = paymentProperties.getProvider();
         if (request.designId != null) {
             order.design = designRepository.findById(request.designId).orElse(null);

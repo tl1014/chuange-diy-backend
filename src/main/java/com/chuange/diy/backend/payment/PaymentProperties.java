@@ -14,11 +14,21 @@ public class PaymentProperties {
     private LianLian lianlian = new LianLian();
 
     public static class LianLian {
+        private String env = "sandbox";
         private String baseUrl = "https://test-gpapi.lianlianpay.com";
+        private String sdkUrl = "https://gacashier.lianlianpay-inc.com/sandbox2/llpay.min.js";
         private String merchantId = "";
         private String subMerchantId = "";
         private String merchantPrivateKey = "";
         private String lianlianPublicKey = "";
+
+        public String getEnv() {
+            return env;
+        }
+
+        public void setEnv(String env) {
+            this.env = env;
+        }
 
         public String getBaseUrl() {
             return baseUrl;
@@ -26,6 +36,14 @@ public class PaymentProperties {
 
         public void setBaseUrl(String baseUrl) {
             this.baseUrl = baseUrl;
+        }
+
+        public String getSdkUrl() {
+            return sdkUrl;
+        }
+
+        public void setSdkUrl(String sdkUrl) {
+            this.sdkUrl = sdkUrl;
         }
 
         public String getMerchantId() {

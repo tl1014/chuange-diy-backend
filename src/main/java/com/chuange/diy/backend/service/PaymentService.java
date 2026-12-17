@@ -57,7 +57,40 @@ public class PaymentService {
     }
 
     @Transactional
-    public Map<String, Object> createCheckoutSession(Long orderId, ShopUser principal) {
+    public Map<String, Object> createIframeToken(Long orderId, ShopUser principal) {
+        ShopOrder order = orderService.getAuthorizedOrderEntity(orderId, principal);
+        if ("PAID".equals(order.status)) {
+            throw new ServiceExceptionResponse(ERROR1502, 400);
+        }
+        if (!"PENDING".equals(order.status)) {
+            throw new ServiceExceptionResponse(ERROR1503, 400);
+        }
+
+        PaymentGateway gateway = resolveActiveGateway();
+        PaymentGateway.IframeTokenResult tokenResult = gateway.createIframeToken(order);
+
+        order.paymentProvider = tokenResult.provider();
+        order.paymentMethod = "EMBEDDED_IFRAME";
+        orderRepository.save(order);
+
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("orderId", order.id);
+        res.put("orderNo", order.orderNo);
+        res.put("provider", tokenResult.provider());
+        res.put("env", tokenResult.env());
+        res.put("sdkUrl", tokenResult.sdkUrl());
+        res.put("iframeToken", tokenResult.iframeToken());
+        res.put("amount", order.totalPrice);
+        res.put("currency", order.currency);
+        res.put("status", order.status);
+        return res;
+    }
+
+    @Transactional
+    public Map<String, Object> submitIframePayment(Long orderId,
+                                                   String cardToken,
+                                                   String paymentMethod,
+                                                   ShopUser principal) {
         ShopOrder order = orderService.getAuthorizedOrderEntity(orderId, principal);
         if ("PAID".equals(order.status)) {
             throw new ServiceExceptionResponse(ERROR1502, 400);
@@ -68,22 +101,31 @@ public class PaymentService {
 
         PaymentGateway gateway = resolveActiveGateway();
         List<ShopOrderItem> items = orderItemRepository.findByOrder_Id(order.id);
-        PaymentGateway.CheckoutSessionResult session = gateway.createCheckoutSession(order, items);
+        PaymentGateway.IframePaymentResult payRes = gateway.submitIframePayment(order, items, cardToken, paymentMethod);
 
-        order.paymentProvider = session.provider();
-        order.paymentMethod = "HOSTED_CHECKOUT";
-        order.providerTransactionId = session.providerTransactionId();
-        order.checkoutUrl = session.checkoutUrl();
+        order.paymentProvider = gateway.providerCode();
+        order.paymentMethod = "EMBEDDED_IFRAME";
+        if (payRes.providerTransactionId() != null) {
+            order.providerTransactionId = payRes.providerTransactionId();
+        }
+        if (payRes.redirectUrl() != null) {
+            order.checkoutUrl = payRes.redirectUrl();
+        }
         orderRepository.save(order);
 
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("orderId", order.id);
-        result.put("orderNo", order.orderNo);
-        result.put("provider", session.provider());
-        result.put("providerTransactionId", session.providerTransactionId());
-        result.put("checkoutUrl", session.checkoutUrl());
-        result.put("status", order.status);
-        return result;
+        if (payRes.paid()) {
+            order = orderService.markOrderPaid(order, gateway.providerCode(), "EMBEDDED_IFRAME", payRes.providerTransactionId());
+        }
+
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("orderId", order.id);
+        res.put("orderNo", order.orderNo);
+        res.put("status", order.status);
+        res.put("paid", "PAID".equals(order.status));
+        res.put("requires3ds", payRes.requires3ds());
+        res.put("redirectUrl", payRes.redirectUrl());
+        res.put("rawStatus", payRes.rawStatus());
+        return res;
     }
 
     @Transactional
@@ -97,24 +139,11 @@ public class PaymentService {
                     order = orderService.markOrderPaid(
                             order,
                             gateway.providerCode(),
-                            "HOSTED_CHECKOUT",
+                            "EMBEDDED_IFRAME",
                             query.providerTransactionId()
                     );
                 }
             }
-        }
-        return orderService.toResponse(order);
-    }
-
-    @Transactional
-    public OrderResponse completeMockCheckout(Long orderId, ShopUser principal) {
-        PaymentGateway active = resolveActiveGateway();
-        if (!MockPaymentGateway.CODE.equals(active.providerCode())) {
-            throw new ServiceExceptionResponse(ERROR1508, 400, "Mock checkout is disabled when provider=" + active.providerCode());
-        }
-        ShopOrder order = orderService.getAuthorizedOrderEntity(orderId, principal);
-        if (!"PAID".equals(order.status)) {
-            order = orderService.markOrderPaid(order, MockPaymentGateway.CODE, "HOSTED_CHECKOUT", "MOCK-" + order.orderNo);
         }
         return orderService.toResponse(order);
     }
@@ -141,7 +170,7 @@ public class PaymentService {
             orderService.markOrderPaid(
                     order,
                     LianLianPaymentGateway.CODE,
-                    "HOSTED_CHECKOUT",
+                    "EMBEDDED_IFRAME",
                     verification.providerTransactionId()
             );
         } else {

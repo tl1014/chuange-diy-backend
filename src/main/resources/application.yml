@@ -1,11 +1,11 @@
 server:
-  port: 8080
+  port: ${PORT:8080}
   error:
     include-message: always
 
 spring:
   datasource:
-    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:chuange_diy}
+    url: ${DB_URL:jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:chuange_diy}}
     username: ${DB_USERNAME:postgres}
     password: ${DB_PASSWORD:}
     driver-class-name: org.postgresql.Driver
@@ -23,6 +23,17 @@ spring:
 
 app:
   upload-dir: ${APP_UPLOAD_DIR:uploads}
+  storage:
+    mode: ${APP_STORAGE_MODE:local}
+    s3:
+      endpoint: ${APP_STORAGE_S3_ENDPOINT:}
+      region: ${APP_STORAGE_S3_REGION:auto}
+      bucket: ${APP_STORAGE_S3_BUCKET:}
+      access-key: ${APP_STORAGE_S3_ACCESS_KEY:}
+      secret-key: ${APP_STORAGE_S3_SECRET_KEY:}
+      public-base-url: ${APP_STORAGE_S3_PUBLIC_BASE_URL:}
+  security:
+    dev-admin-token-enabled: ${APP_DEV_ADMIN_TOKEN_ENABLED:false}
   generate-data:
     enabled: ${APP_GENERATE_DATA_ENABLED:false}
   jwt:
@@ -33,13 +44,17 @@ app:
     max-wrist-cm: ${APP_DIY_MAX_WRIST_CM:25.0}
     max-items-per-design: ${APP_DIY_MAX_ITEMS:60}
     max-saved-designs-per-user: ${APP_DIY_MAX_SAVED_DESIGNS:20}
+  cors:
+    allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174,https://dev.motifcrystal.com,https://uat.motifcrystal.com,https://motifcrystal.com,https://www.motifcrystal.com}
   payment:
     provider: ${APP_PAYMENT_PROVIDER:MOCK}
     currency: ${APP_PAYMENT_CURRENCY:USD}
     frontend-base-url: ${APP_FRONTEND_BASE_URL:http://localhost:5173}
     backend-base-url: ${APP_BACKEND_BASE_URL:http://localhost:8080}
     lianlian:
+      env: ${LIANLIAN_ENV:sandbox}
       base-url: ${LIANLIAN_BASE_URL:https://test-gpapi.lianlianpay.com}
+      sdk-url: ${LIANLIAN_SDK_URL:https://gacashier.lianlianpay-inc.com/sandbox2/llpay.min.js}
       merchant-id: ${LIANLIAN_MERCHANT_ID:}
       sub-merchant-id: ${LIANLIAN_SUB_MERCHANT_ID:}
       merchant-private-key: ${LIANLIAN_MERCHANT_PRIVATE_KEY:}

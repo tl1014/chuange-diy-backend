@@ -10,6 +10,7 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -25,10 +26,15 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtTool jwtTool;
     private final ShopUserRepository shopUserRepository;
+    private final boolean devAdminTokenEnabled;
 
-    public JwtAuthenticationFilter(JwtTool jwtTool, ShopUserRepository shopUserRepository) {
+    public JwtAuthenticationFilter(
+            JwtTool jwtTool,
+            ShopUserRepository shopUserRepository,
+            @Value("${app.security.dev-admin-token-enabled:false}") boolean devAdminTokenEnabled) {
         this.jwtTool = jwtTool;
         this.shopUserRepository = shopUserRepository;
+        this.devAdminTokenEnabled = devAdminTokenEnabled;
     }
 
     @Override
@@ -38,7 +44,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         String header = request.getHeader("Authorization");
         if (header != null && header.startsWith("Bearer ")) {
             String token = header.substring(7).trim();
-            if (TestDataGenerator.DEV_OMNI_TOKEN.equals(token)) {
+            if (devAdminTokenEnabled && TestDataGenerator.DEV_OMNI_TOKEN.equals(token)) {
                 ShopUser admin = resolveOmniAdmin();
                 List<SimpleGrantedAuthority> authorities = new ArrayList<>();
                 authorities.add(new SimpleGrantedAuthority("ADMIN"));

@@ -32,7 +32,7 @@ public class ShopOrder {
  public String status = "PENDING";
 
  @Column(name = "payment_method", length = 30)
- public String paymentMethod = "HOSTED_CHECKOUT";
+ public String paymentMethod = "EMBEDDED_IFRAME";
 
  @Column(name = "payment_provider", length = 30)
  public String paymentProvider;
